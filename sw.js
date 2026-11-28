@@ -1,10 +1,10 @@
 /* Guarda las apps en el aparato para que abran sin internet.
    Cuando hay internet, revisa en segundo plano si hay una versión nueva. */
-const CACHE = 'mis-apps-v97';
+const CACHE = 'mis-apps-v98';
 const FILES = ["/", "/index.html", "/manifest.webmanifest", "/precios.js", "/icon-180.png", "/icon-512.png", "/cotizador/", "/cotizador/index.html", "/cotizador/manifest.webmanifest", "/cotizador/icon-180.png", "/cotizador/icon-512.png", "/facturas/prueba.html", "/facturas/", "/facturas/index.html", "/facturas/manifest.webmanifest", "/facturas/icon-180.png", "/facturas/icon-512.png", "/facturas/logo.png","/clientes/prueba.html", "/clientes/", "/clientes/index.html", "/clientes/manifest.webmanifest", "/clientes/icon-180.png", "/clientes/icon-512.png", "/catalogo/prueba.html", "/catalogo/", "/catalogo/index.html", "/catalogo/manifest.webmanifest", "/catalogo/icon-180.png", "/catalogo/icon-512.png", "/historias/", "/historias/index.html", "/historias/manifest.webmanifest", "/historias/icon-180.png", "/historias/icon-512.png", "/historias/marcas/gymshark.png", "/historias/marcas/gymshark-tiburon.png", "/historias/marcas/youngla.png", "/historias/marcas/dfyne.png", "/historias/marcas/controlled-insanity.png", "/historias/marcas/civil-regime.png", "/historias/marcas/darc-sport.png", "/historias/marcas/breathe-divinity.png", "/drops/", "/drops/index.html", "/drops/manifest.webmanifest", "/drops/icon-180.png", "/drops/icon-512.png", "/disenos/", "/disenos/index.html", "/disenos/manifest.webmanifest", "/disenos/icon-180.png", "/disenos/icon-512.png", "/disenos/logo.png"];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -22,10 +22,17 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/tienda/') || u.pathname.startsWith('/drops/') && u.pathname.endsWith('.json')) return; // los lanzamientos de Drops siempre frescos
   e.respondWith(caches.open(CACHE).then(async cache => {
     const cached = await cache.match(req, { ignoreSearch: true });
-    const fresh = fetch(req).then(res => {
-      if (res && res.ok) cache.put(req, res.clone());
+    // Siempre pregunta al servidor, sin usar la memoria vieja del navegador
+    const fresh = fetch(u.origin + u.pathname, { cache: 'no-cache' }).then(res => {
+      if (res && res.ok) cache.put(u.origin + u.pathname, res.clone());
       return res;
     }).catch(() => null);
+    // Las páginas: primero la versión nueva; si no hay internet, la guardada
+    if (req.mode === 'navigate') {
+      const res = await Promise.race([fresh, new Promise(r => setTimeout(() => r(null), 4000))]);
+      if (res && res.ok) return res;
+      if (cached) return cached;
+    }
     if (cached) { e.waitUntil(fresh); return cached; }
     const res = await fresh;
     if (res) return res;
