@@ -246,6 +246,10 @@ $('#manual').onclick=()=>{ DB.prendas.push(nuevaPrenda({nombre:'NOMBRE DE LA PRE
 $('#borrarTodas').onclick=()=>{ if(!DB.prendas.length) return; if(confirm('¿Borrar las '+DB.prendas.length+' prendas de la lista?')){ DB.prendas=[]; guardar(); pintarPrendas(); } };
 /* La extensión de Chrome manda aquí las prendas de una colección (una por historia).
    items: [{nombre, color, url, fotos:[urls], tallas:[{t,ok}], precioUsd, precioAntesUsd}] */
+// tallas para preventa/restock: TODAS las que maneja la prenda (aunque hoy estén agotadas), sin repetir y en orden; si la marca no dice ninguna, S a XXL
+const ORDEN_T=['XXS','XS','S','M','L','XL','XXL','2XL','3XL','4XL','5XL'];
+function tallasTodas(ts){ let l=[...new Set((ts||[]).map(t=>corta(t.t||t)).filter(Boolean))]; if(!l.length) l=['S','M','L','XL','XXL'];
+  l.sort((a,b)=>{ const i=ORDEN_T.indexOf(a), j=ORDEN_T.indexOf(b); return (i<0?99:i)-(j<0?99:j); }); return l.map(t=>({t,on:true})); }
 window.recibirLote=function(items,info){ info=info||{}; const marca=info.marca||''; let n=0;
   const fresca=leerDB(); fresca.drop.subidas=fresca.drop.subidas||[]; fresca.drop.sel=fresca.drop.sel||[]; fresca.cierre=fresca.cierre||{}; DB=fresca; // siempre con tu configuración guardada más nueva
   ['t1','t2','estado','fecha','colab','resumen','promo','urgencia','cinta','estilo','pct','mult'].forEach(k=>{ const el=$('#'+k); if(el) el.value=DB.drop[k]||(k==='estilo'?'foto':''); });
@@ -256,7 +260,7 @@ window.recibirLote=function(items,info){ info=info||{}; const marca=info.marca||
     const usd=parseFloat(String(it.precioUsd||'').replace(/[^0-9.]/g,''))||0, antes=parseFloat(String(it.precioAntesUsd||'').replace(/[^0-9.]/g,''))||0;
     const color=String(it.color||'').trim(); let nom=String(it.nombre||''); if(color) nom=nom.replace(new RegExp('\\s+(in|en)\\s+'+color.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*$','i'),'');
     DB.prendas.push(nuevaPrenda({marca,colab:(marca||'').toUpperCase(),nombre:limpiaNombre(nom),detalle:color,fotosTodas:fotos,fotos:fotos.slice(0,4),
-      tallas:(it.tallas||[]).map(t=>({t:corta(t.t||t),on:t.ok!==false})),usd,usdAntes:antes>usd?antes:0})); n++; });
+      tallas:tallasTodas(it.tallas),usd,usdAntes:antes>usd?antes:0})); n++; });
   if(info.coleccion&&!DB.drop.colab){ DB.drop.colab=(marca+' · '+info.coleccion).toUpperCase(); $('#colab').value=DB.drop.colab; }
   if(!DB.tipos.includes('hl')) DB.tipos.push('hl'); // tus demás opciones se quedan como las dejaste
   guardar(); pintarPrendas(); pintarTipos(); pintarMult();
