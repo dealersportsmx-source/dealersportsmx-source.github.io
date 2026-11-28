@@ -455,7 +455,7 @@ $('#generar').onclick=async()=>{
     if(T('hc')) tareas.push(['historia-ultima-como-apartar',1080,1920,c=>historiaCierre(c)]);
     $('#prev').innerHTML=''; HECHAS=[];
     for(const [nombre,w,h,fn] of tareas){ const c=document.createElement('canvas'); c.width=w; c.height=h; await fn(c);
-      const fig=document.createElement('figure'); fig.appendChild(c); const cap=document.createElement('figcaption'); cap.innerHTML=`<span>${esc(nombre)}</span>`; const b=document.createElement('button'); b.className='btn ghost sm'; b.textContent='Bajar'; b.onclick=()=>bajar([[nombre,c]]); cap.appendChild(b); fig.appendChild(cap); $('#prev').appendChild(fig); HECHAS.push([nombre,c]); }
+      const fig=document.createElement('figure'); fig.appendChild(c); const cap=document.createElement('figcaption'); cap.innerHTML=`<span>${esc(nombre)}</span>`; const item=[nombre,c]; const b=document.createElement('button'); b.className='btn ghost sm'; b.textContent='Bajar'; b.onclick=()=>bajar([item]); const q=document.createElement('button'); q.className='x'; q.textContent='✕ Quitar'; q.onclick=()=>{ HECHAS=HECHAS.filter(h=>h!==item); fig.remove(); $('#cuantas').textContent=HECHAS.length+' imágenes'; $('#bajar').disabled=!HECHAS.length; }; cap.appendChild(q); cap.appendChild(b); fig.appendChild(cap); $('#prev').appendChild(fig); HECHAS.push(item); }
     $('#bajar').disabled=!HECHAS.length; $('#cuantas').textContent=HECHAS.length+' imágenes';
   }catch(e){ $('#prev').innerHTML=`<p class="note">No se pudo generar: ${esc(e.message||e)}</p>`; }
   $('#generar').disabled=false;
@@ -476,12 +476,17 @@ async function hacerZip(files,carpeta){ const enc=new TextEncoder(), partes=[], 
   return new Blob([...partes,...centro,fin.buffer],{type:'application/zip'}); }
 const enCelular=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 async function bajar(lista){
-  const files=[]; for(const [n,c] of lista){ const b=await new Promise(r=>c.toBlob(r,'image/png')); files.push(new File([b],`dealer-${n}.png`,{type:'image/png'})); }
+  if(!lista.length) return toast('No hay imágenes para guardar');
   const carpeta=nombreCarpeta();
-  // computadora (Chrome / Edge): escoges una carpeta y se crea adentro una carpeta nueva con todas las imágenes
-  if(!enCelular&&window.showDirectoryPicker){ try{ const base=await window.showDirectoryPicker({mode:'readwrite'}); const dir=await base.getDirectoryHandle(carpeta,{create:true});
-      for(const f of files){ const fh=await dir.getFileHandle(f.name,{create:true}), w=await fh.createWritable(); await w.write(f); await w.close(); }
-      toast(`Listo: ${files.length} imágenes en la carpeta "${carpeta}"`); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
+  const aArchivos=async()=>{ const files=[]; for(const [n,c] of lista){ const b=await new Promise(r=>c.toBlob(r,'image/png')); files.push(new File([b],`dealer-${n}.png`,{type:'image/png'})); } return files; };
+  // computadora (Chrome / Edge): la ventana para escoger carpeta se abre PRIMERO (si se tarda en preparar las imágenes, Chrome ya no la deja abrir)
+  if(!enCelular&&window.showDirectoryPicker){ let base=null;
+    try{ base=await window.showDirectoryPicker({mode:'readwrite',id:'dealer-disenos'}); }catch(e){ if(e&&e.name==='AbortError') return; }
+    if(base){ try{ const dir=lista.length>1?await base.getDirectoryHandle(carpeta,{create:true}):base; let k=0;
+        for(const [n,c] of lista){ const b=await new Promise(r=>c.toBlob(r,'image/png')); const fh=await dir.getFileHandle(`dealer-${n}.png`,{create:true}), w=await fh.createWritable(); await w.write(b); await w.close(); k++; if(k%10===0) toast(`Guardando… ${k} de ${lista.length}`); }
+        toast(lista.length>1?`Listo: ${lista.length} imágenes en la carpeta "${carpeta}"`:'Imagen guardada'); return; }
+      catch(e){ toast('No se pudo guardar en esa carpeta ('+(e.message||e)+'). Te bajo un ZIP.'); } } }
+  const files=await aArchivos();
   // celular: menú de compartir (Guardar imágenes / Guardar en Archivos)
   if(enCelular&&navigator.canShare&&navigator.canShare({files})){ try{ await navigator.share({files}); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
   // si no: baja un ZIP con la carpeta adentro
