@@ -168,8 +168,15 @@ const P=window.PRECIOS;
 function multDrop(){ const m=parseFloat(String(DB.drop.mult||'').replace(',','.')); return m>0?m:0; }
 function aPesos(usd,marca){ if(!P||!(usd>0)) return 0; try{ return P.calcular(usd,marca,multDrop()||undefined).precio||0; }catch(e){ return 0; } }
 // precios de una prenda: USD × multiplicador × dólar; con "Descuento de la tienda" el de ahora es el de antes menos ese %, bajado a la decena
-function recalcular(p){ if(!(p.usd>0)) return p; let antes=p.usdAntes>p.usd?aPesos(p.usdAntes,p.marca):0, precio=aPesos(p.usd,p.marca);
-  const pc=parseFloat(DB.drop.pct)||0; if(pc>0&&pc<100){ const base=antes||precio; if(base){ antes=base; precio=Math.floor(base*(1-pc/100)/10)*10; } }
+// redondeo de Diseños (fijo, como lo quiere el dueño): precio normal al 50 o 90 más cercano (1584 → 1590); rebaja hacia abajo a la decena (795 → 790)
+const r5090=v=>{ if(!(v>0)) return 0; let k=Math.max(50,Math.ceil(v/50-0.5-1e-9)*50); return k%100===0?k-10:k; };
+const r10=v=>v>0?Math.floor(v/10+1e-9)*10:0;
+function crudo(usd,marca){ if(!P||!(usd>0)) return 0; try{ return P.calcular(usd,marca,multDrop()||undefined).crudo||0; }catch(e){ return 0; } }
+function recalcular(p){ if(!(p.usd>0)) return p; const pc=parseFloat(DB.drop.pct)||0;
+  const cAntes=p.usdAntes>p.usd?crudo(p.usdAntes,p.marca):0, cAhora=crudo(p.usd,p.marca); let antes, precio;
+  if(pc>0&&pc<100){ antes=r5090(cAntes||cAhora); precio=r10(antes*(1-pc/100)); }
+  else if(cAntes){ antes=r5090(cAntes); precio=r10(cAhora); }
+  else { antes=0; precio=r5090(cAhora); }
   p.precio=precio; p.antes=antes>precio?antes:0; p.anticipo=precio?anticipo(precio):0; return p; }
 function anticipo(precio){ if(!P) return Math.round(precio*0.3/50)*50; try{ return P.anticipo(precio); }catch(e){ return Math.round(precio*0.3/50)*50; } }
 
@@ -244,7 +251,7 @@ window.recibirLote=function(items,info){ info=info||{}; const marca=info.marca||
     DB.prendas.push(nuevaPrenda({marca,colab:(marca||'').toUpperCase(),nombre:limpiaNombre(nom),detalle:color,fotosTodas:fotos,fotos:fotos.slice(0,4),
       tallas:(it.tallas||[]).map(t=>({t:corta(t.t||t),on:t.ok!==false})),usd,usdAntes:antes>usd?antes:0})); n++; });
   if(info.coleccion&&!DB.drop.colab){ DB.drop.colab=(marca+' · '+info.coleccion).toUpperCase(); $('#colab').value=DB.drop.colab; }
-  DB.tipos=DB.tipos.filter(k=>k[0]==='h'); if(!DB.tipos.includes('hl')) DB.tipos.push('hl');
+  if(!DB.tipos.includes('hl')) DB.tipos.push('hl'); // tus demás opciones se quedan como las dejaste
   guardar(); pintarPrendas(); pintarTipos(); pintarMult();
   // como antes: las historias se arman solas; tú solo revisas y le das "Guardar todas en carpeta"
   setTimeout(async()=>{ await $('#generar').onclick(); toast(HECHAS.length+' historias listas: revisa y dale "Guardar todas en carpeta"'); $('#prev').scrollIntoView({behavior:'smooth'}); },200);
