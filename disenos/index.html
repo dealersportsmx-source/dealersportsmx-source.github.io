@@ -156,10 +156,13 @@ const NOMBRES_COLOR={bg:'Fondo',texto:'Textos',suave:'Textos chicos',linea:'Lín
 const TIPOS=[['pp','Post · portada'],['pl','Post · láminas'],['pc','Post · cómo apartar'],['pr','Post · promo'],['hp','Historia · portada'],['hl','Historias · prendas'],['hc','Historia · cómo apartar']];
 const MARCAS={'youngla.com':'YoungLA','darcsport.com':'Darc Sport','dfyne.com':'DFYNE','civilregime.com':'Civil Régime','breathedivinity.com':'Breathedivinity','controlledinsanity.com':'Controlled Insanity','gymshark.com':'Gymshark'};
 
-let DB=(()=>{let d={};try{d=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){}
+function leerDB(){ let d={};try{d=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){}
   d.drop=Object.assign({t1:'',t2:'',estado:'PREVENTA',fecha:'',colab:'',resumen:'',promo:'',urgencia:''},d.drop||{});
   if(!Array.isArray(d.prendas)) d.prendas=[]; if(!d.colores) d.colores=Object.assign({},PALETAS['Negro y blanco']); if(!d.paleta) d.paleta='Negro y blanco';
-  if(!Array.isArray(d.tipos)) d.tipos=['pp','pl','pc','hp','hl','hc']; return d;})();
+  if(!Array.isArray(d.tipos)) d.tipos=['pp','pl','pc','hp','hl','hc']; return d; }
+let DB=leerDB();
+// si tienes Diseños abierta en dos pestañas, lo que cambias en una se pasa a la otra (así nunca se pierde tu configuración)
+window.addEventListener('storage',e=>{ if(e.key===KEY&&e.newValue) location.reload(); });
 const SUBIDAS=new Map(); // fotos subidas (solo mientras la app está abierta)
 function guardar(){ try{ localStorage.setItem(KEY,JSON.stringify(DB)); }catch(e){ toast('No se pudo guardar en este aparato'); } }
 
@@ -244,6 +247,10 @@ $('#borrarTodas').onclick=()=>{ if(!DB.prendas.length) return; if(confirm('¿Bor
 /* La extensión de Chrome manda aquí las prendas de una colección (una por historia).
    items: [{nombre, color, url, fotos:[urls], tallas:[{t,ok}], precioUsd, precioAntesUsd}] */
 window.recibirLote=function(items,info){ info=info||{}; const marca=info.marca||''; let n=0;
+  const fresca=leerDB(); fresca.drop.subidas=fresca.drop.subidas||[]; fresca.drop.sel=fresca.drop.sel||[]; fresca.cierre=fresca.cierre||{}; DB=fresca; // siempre con tu configuración guardada más nueva
+  ['t1','t2','estado','fecha','colab','resumen','promo','urgencia','cinta','estilo','pct','mult'].forEach(k=>{ const el=$('#'+k); if(el) el.value=DB.drop[k]||(k==='estilo'?'foto':''); });
+  ['kicker','titulo','p1','d1','p2','d2','p3','d3','p4','d4','p5','d5','caja','caja2'].forEach(k=>{ const el=$('#c_'+k); if(el) el.value=DB.cierre[k]||''; });
+  pintarColores();
   DB.prendas=[]; // cada envío de la extensión es un lote nuevo (como antes en Historias)
   (items||[]).forEach(it=>{ const fotos=(it.fotos||[]).filter(Boolean); if(!fotos.length&&!it.nombre) return;
     const usd=parseFloat(String(it.precioUsd||'').replace(/[^0-9.]/g,''))||0, antes=parseFloat(String(it.precioAntesUsd||'').replace(/[^0-9.]/g,''))||0;
