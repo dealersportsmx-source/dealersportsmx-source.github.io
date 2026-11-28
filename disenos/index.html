@@ -105,7 +105,8 @@ input:not([type=checkbox]):not([type=color]):not([type=file]),select,textarea{di
 <div class="card">
   <label>Pega el link de la prenda (YoungLA, Darc Sport, DFYNE, Breathedivinity, Controlled Insanity…)
     <input id="link" placeholder="https://www.youngla.com/products/..." inputmode="url" autocapitalize="off"></label>
-  <div class="row"><button class="btn" id="agregar">Agregar prenda</button><button class="btn ghost" id="gym">Gymshark (lanzamientos cargados)</button><button class="btn ghost" id="manual">Agregar a mano</button></div>
+  <div class="row"><button class="btn" id="agregar">Agregar prenda</button><button class="btn ghost" id="gym">Gymshark (lanzamientos cargados)</button><button class="btn ghost" id="manual">Agregar a mano</button><button class="x" id="borrarTodas">Borrar todas las prendas</button></div>
+  <p class="note">Desde la <b>extensión de Chrome</b>: en la lista de una colección palomea las prendas y dale <b>"Mandar a Diseños"</b>. Llegan aquí solas, con fotos, tallas y precio.</p>
   <p class="note">Gymshark no deja leer su tienda: usa sus lanzamientos cargados o "Agregar a mano" con tus fotos.</p>
 </div>
 <div id="prendas"></div>
@@ -218,6 +219,17 @@ $('#gym').onclick=async()=>{ try{ const j=await (await fetch('/drops/gymshark.js
     fotosTodas:p.images.map(i=>i.src),fotos:(fotos.length?fotos:p.images.map(i=>i.src)).slice(0,4),tallas:vs.map(x=>({t:x.option2,on:true})),usd:+v.price,usdAntes:+v.compare_at_price||0}));
   guardar(); pintarPrendas(); }catch(e){ toast('No pude leer los lanzamientos de Gymshark'); } };
 $('#manual').onclick=()=>{ DB.prendas.push(nuevaPrenda({nombre:'NOMBRE DE LA PRENDA',detalle:'Color',tallas:['XS','S','M','L','XL','XXL'].map(t=>({t,on:true}))})); guardar(); pintarPrendas(); };
+$('#borrarTodas').onclick=()=>{ if(!DB.prendas.length) return; if(confirm('¿Borrar las '+DB.prendas.length+' prendas de la lista?')){ DB.prendas=[]; guardar(); pintarPrendas(); } };
+/* La extensión de Chrome manda aquí las prendas de una colección (una por historia).
+   items: [{nombre, color, url, fotos:[urls], tallas:[{t,ok}], precioUsd, precioAntesUsd}] */
+window.recibirLote=function(items,info){ info=info||{}; const marca=info.marca||''; let n=0;
+  (items||[]).forEach(it=>{ const fotos=(it.fotos||[]).filter(Boolean); if(!fotos.length&&!it.nombre) return;
+    const usd=parseFloat(String(it.precioUsd||'').replace(/[^0-9.]/g,''))||0, antes=parseFloat(String(it.precioAntesUsd||'').replace(/[^0-9.]/g,''))||0;
+    DB.prendas.push(nuevaPrenda({marca,colab:(marca||'').toUpperCase(),nombre:limpiaNombre(it.nombre),detalle:it.color||'',fotosTodas:fotos,fotos:fotos.slice(0,4),
+      tallas:(it.tallas||[]).map(t=>({t:corta(t.t||t),on:t.ok!==false})),usd,usdAntes:antes>usd?antes:0})); n++; });
+  if(info.coleccion&&!DB.drop.colab){ DB.drop.colab=(marca+' · '+info.coleccion).toUpperCase(); $('#colab').value=DB.drop.colab; }
+  if(!DB.tipos.includes('hl')) DB.tipos.push('hl');
+  guardar(); pintarPrendas(); pintarTipos(); toast(n+(n===1?' prenda lista':' prendas listas')+': revisa precios y dale Generar'); window.scrollTo({top:document.getElementById('prendas').offsetTop-20,behavior:'smooth'}); return n; };
 let subirPara=null;
 $('#subir').onchange=e=>{ const p=DB.prendas.find(x=>x.id===subirPara); if(!p) return; [...e.target.files].forEach(f=>{ const u=URL.createObjectURL(f); SUBIDAS.set(u,f); p.fotosTodas.push(u); if(p.fotos.length<4) p.fotos.push(u); }); e.target.value=''; pintarPrendas(); toast('Fotos agregadas (las subidas no se guardan al cerrar la app)'); };
 
