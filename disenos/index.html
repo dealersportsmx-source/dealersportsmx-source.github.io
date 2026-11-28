@@ -74,6 +74,12 @@ input:not([type=checkbox]):not([type=color]):not([type=file]),select,textarea{di
     <label>Marca / colab<input id="colab" placeholder="GYMSHARK × DAVID LAID"></label>
   </div>
   <label>Resumen (abajo de la portada)<input id="resumen" placeholder="Cargo y Straight Leg · Black y Strong Brown"></label>
+  <div class="g3">
+    <label>Descuento de la tienda (%) <span style="opacity:.7">(ej. 50: así dice -50%)</span><input id="pct" inputmode="numeric" placeholder="Sin descuento"></label>
+    <label>Multiplicador <span style="opacity:.7">(vacío = el de la marca)</span><input id="mult" inputmode="decimal" placeholder="ej. 1.60"></label>
+    <div style="align-self:end;margin-bottom:10px"><button class="btn ghost" id="recalc">Recalcular precios</button></div>
+  </div>
+  <p class="note" id="multInfo" style="margin-top:-4px"></p>
   <div class="g2">
     <label>Descuento para la portada de promo<input id="promo" placeholder="HASTA -30%"></label>
     <label>Cierra / urgencia (rojo)<input id="urgencia" placeholder="CIERRA DOMINGO"></label>
@@ -159,11 +165,19 @@ function guardar(){ try{ localStorage.setItem(KEY,JSON.stringify(DB)); }catch(e)
 
 /* ---------- precios ---------- */
 const P=window.PRECIOS;
-function aPesos(usd,marca){ if(!P||!(usd>0)) return 0; try{ return P.calcular(usd,marca).precio||0; }catch(e){ return 0; } }
+function multDrop(){ const m=parseFloat(String(DB.drop.mult||'').replace(',','.')); return m>0?m:0; }
+function aPesos(usd,marca){ if(!P||!(usd>0)) return 0; try{ return P.calcular(usd,marca,multDrop()||undefined).precio||0; }catch(e){ return 0; } }
+// precios de una prenda: USD × multiplicador × dólar; con "Descuento de la tienda" el de ahora es el de antes menos ese %, bajado a la decena
+function recalcular(p){ if(!(p.usd>0)) return p; let antes=p.usdAntes>p.usd?aPesos(p.usdAntes,p.marca):0, precio=aPesos(p.usd,p.marca);
+  const pc=parseFloat(DB.drop.pct)||0; if(pc>0&&pc<100){ const base=antes||precio; if(base){ antes=base; precio=Math.floor(base*(1-pc/100)/10)*10; } }
+  p.precio=precio; p.antes=antes>precio?antes:0; p.anticipo=precio?anticipo(precio):0; return p; }
 function anticipo(precio){ if(!P) return Math.round(precio*0.3/50)*50; try{ return P.anticipo(precio); }catch(e){ return Math.round(precio*0.3/50)*50; } }
 
 /* ---------- formulario del drop ---------- */
-['t1','t2','estado','fecha','colab','resumen','promo','urgencia','cinta','estilo'].forEach(k=>{ const el=$('#'+k); el.value=DB.drop[k]||''; el.oninput=el.onchange=()=>{ DB.drop[k]=el.value; guardar(); }; });
+function pintarMult(){ const m=multDrop(), tc=(()=>{ try{ return P.cargar().tc; }catch(e){ return 18; } })();
+  const mar=[...new Set(DB.prendas.map(p=>p.marca).filter(Boolean))]; const txt=mar.map(n=>{ let k=m; if(!k){ try{ k=P.calcular(1,n).mult; }catch(e){} } return `${n} ×${(k||0).toFixed(2)}`; }).join(' · ');
+  $('#multInfo').textContent=`Cotización: USD × ${m?m.toFixed(2)+' (el que pusiste)':'multiplicador de la marca'} × dólar $${tc}${txt?' — '+txt:''}. Si cambias el % o el multiplicador, dale "Recalcular precios".`; }
+['t1','t2','estado','fecha','colab','resumen','promo','urgencia','cinta','estilo','pct','mult'].forEach(k=>{ const el=$('#'+k); el.value=DB.drop[k]||''; el.oninput=el.onchange=()=>{ DB.drop[k]=el.value; guardar(); }; });
 
 /* ---------- fotos de portada / promo: se escogen de las prendas o se suben (las subidas se guardan achicadas) ---------- */
 if(!Array.isArray(DB.drop.subidas)) DB.drop.subidas=DB.drop.portadaData?[DB.drop.portadaData]:[];
@@ -207,8 +221,8 @@ async function deLink(url){
   return nuevaPrenda({marca,colab:marca.toUpperCase(),nombre:limpiaNombre(j.title),detalle:color,fotosTodas:imgs,fotos:(deColor.length?deColor:imgs).slice(0,4),tallas,usd,usdAntes});
 }
 function corta(t){ t=String(t||'').trim(); const m={'extra small':'XS','xsmall':'XS','small':'S','medium':'M','large':'L','xlarge':'XL','extra large':'XL','xxlarge':'XXL','2xlarge':'XXL','xxxlarge':'3XL','3xlarge':'3XL'}; return m[t.toLowerCase().replace(/[-\s]/g,'').replace('extra','extra ')]||m[t.toLowerCase()]||t.toUpperCase(); }
-function nuevaPrenda(o){ const precio=aPesos(o.usd,o.marca), antes=o.usdAntes>o.usd?aPesos(o.usdAntes,o.marca):0;
-  return Object.assign({id:Math.random().toString(36).slice(2,9),marca:'',colab:'',nombre:'',detalle:'',fotosTodas:[],fotos:[],tallas:[],usd:0,usdAntes:0},o,{precio,antes,anticipo:precio?anticipo(precio):0}); }
+function nuevaPrenda(o){ return recalcular(Object.assign({id:Math.random().toString(36).slice(2,9),marca:'',colab:'',nombre:'',detalle:'',fotosTodas:[],fotos:[],tallas:[],usd:0,usdAntes:0,precio:0,antes:0,anticipo:0},o)); }
+$('#recalc').onclick=()=>{ DB.prendas.forEach(recalcular); guardar(); pintarPrendas(); pintarMult(); toast('Precios recalculados'); };
 $('#agregar').onclick=async()=>{ const l=$('#link').value; if(!l.trim()) return toast('Pega el link de la prenda');
   $('#agregar').disabled=true; try{ const p=await deLink(l); DB.prendas.push(p); guardar(); $('#link').value=''; pintarPrendas(); toast('Agregada: '+p.nombre); }catch(e){ toast(e.message||String(e)); } $('#agregar').disabled=false; };
 $('#gym').onclick=async()=>{ try{ const j=await (await fetch('/drops/gymshark.json?v='+Date.now())).json(); const ps=j.products||[];
@@ -223,13 +237,18 @@ $('#borrarTodas').onclick=()=>{ if(!DB.prendas.length) return; if(confirm('¿Bor
 /* La extensión de Chrome manda aquí las prendas de una colección (una por historia).
    items: [{nombre, color, url, fotos:[urls], tallas:[{t,ok}], precioUsd, precioAntesUsd}] */
 window.recibirLote=function(items,info){ info=info||{}; const marca=info.marca||''; let n=0;
+  DB.prendas=[]; // cada envío de la extensión es un lote nuevo (como antes en Historias)
   (items||[]).forEach(it=>{ const fotos=(it.fotos||[]).filter(Boolean); if(!fotos.length&&!it.nombre) return;
     const usd=parseFloat(String(it.precioUsd||'').replace(/[^0-9.]/g,''))||0, antes=parseFloat(String(it.precioAntesUsd||'').replace(/[^0-9.]/g,''))||0;
-    DB.prendas.push(nuevaPrenda({marca,colab:(marca||'').toUpperCase(),nombre:limpiaNombre(it.nombre),detalle:it.color||'',fotosTodas:fotos,fotos:fotos.slice(0,4),
+    const color=String(it.color||'').trim(); let nom=String(it.nombre||''); if(color) nom=nom.replace(new RegExp('\\s+(in|en)\\s+'+color.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*$','i'),'');
+    DB.prendas.push(nuevaPrenda({marca,colab:(marca||'').toUpperCase(),nombre:limpiaNombre(nom),detalle:color,fotosTodas:fotos,fotos:fotos.slice(0,4),
       tallas:(it.tallas||[]).map(t=>({t:corta(t.t||t),on:t.ok!==false})),usd,usdAntes:antes>usd?antes:0})); n++; });
   if(info.coleccion&&!DB.drop.colab){ DB.drop.colab=(marca+' · '+info.coleccion).toUpperCase(); $('#colab').value=DB.drop.colab; }
-  if(!DB.tipos.includes('hl')) DB.tipos.push('hl');
-  guardar(); pintarPrendas(); pintarTipos(); toast(n+(n===1?' prenda lista':' prendas listas')+': revisa precios y dale Generar'); window.scrollTo({top:document.getElementById('prendas').offsetTop-20,behavior:'smooth'}); return n; };
+  DB.tipos=DB.tipos.filter(k=>k[0]==='h'); if(!DB.tipos.includes('hl')) DB.tipos.push('hl');
+  guardar(); pintarPrendas(); pintarTipos(); pintarMult();
+  // como antes: las historias se arman solas; tú solo revisas y le das "Guardar todas en carpeta"
+  setTimeout(async()=>{ await $('#generar').onclick(); toast(HECHAS.length+' historias listas: revisa y dale "Guardar todas en carpeta"'); $('#prev').scrollIntoView({behavior:'smooth'}); },200);
+  return n; };
 let subirPara=null;
 $('#subir').onchange=e=>{ const p=DB.prendas.find(x=>x.id===subirPara); if(!p) return; [...e.target.files].forEach(f=>{ const u=URL.createObjectURL(f); SUBIDAS.set(u,f); p.fotosTodas.push(u); if(p.fotos.length<4) p.fotos.push(u); }); e.target.value=''; pintarPrendas(); toast('Fotos agregadas (las subidas no se guardan al cerrar la app)'); };
 
@@ -289,14 +308,38 @@ function desliza(x,X,Y,size){ x.font=`700 ${size}px Inter`; x.fillStyle=C().text
 let LOGO=null; function logoTinto(col){ const c=document.createElement('canvas'); c.width=LOGO.width; c.height=LOGO.height; const o=c.getContext('2d'); o.drawImage(LOGO,0,0); o.globalCompositeOperation='source-in'; o.fillStyle=col; o.fillRect(0,0,c.width,c.height); return c; }
 function logo(x,X,Y,w,col){ const l=logoTinto(col||C().texto); x.drawImage(l,X,Y,w,w*LOGO.height/LOGO.width); return w*LOGO.height/LOGO.width; }
 const C=()=>DB.colores;
-const pct=p=>p.antes>p.precio?'-'+Math.round((1-p.precio/p.antes)*100)+'%':'';
+const pct=p=>{ if(!(p.antes>p.precio)) return ''; const f=parseFloat(DB.drop.pct)||0; return '-'+(f>0&&f<100?f:Math.round((1-p.precio/p.antes)*100))+'%'; };
 function cajaApartado(x,bx,by,bw,bh,p){ x.fillStyle=C().caja; rr(x,bx,by,bw,bh,22); x.fill(); x.fillStyle=C().cajaTexto; x.textAlign='center'; const s=Math.max(.8,bh/300);
   x.font=`800 ${Math.round(24*s)}px Inter`; sp(x,6); x.fillText('APARTA CON',bx+bw/2+3,by+bh*0.2); sp(x,0);
   x.font=`${Math.round(bh*0.40)}px Anton`; x.fillText(mx(p.anticipo),bx+bw/2,by+bh*0.66); x.font=`600 ${Math.round(25*s)}px Inter`; x.globalAlpha=.75; x.fillText('y liquidas al llegar',bx+bw/2,by+bh*0.88); x.globalAlpha=1; x.textAlign='left'; }
 function tallasRedondas(x,p,L,y){ x.fillStyle=C().suave; x.font='700 26px Inter'; sp(x,7); x.fillText('TALLAS',L,y); const tl=x.measureText('TALLAS').width; sp(x,0); let cx=L+tl+26; x.font='800 26px Inter';
   p.tallas.filter(t=>t.on).forEach(t=>{ const w=Math.max(66,x.measureText(t.t).width+38); if(cx+w>1040) return; x.strokeStyle=rgba(C().texto,.5); x.lineWidth=2.5; rr(x,cx,y-40,w,56,28); x.stroke(); x.fillStyle=C().texto; x.textAlign='center'; x.fillText(t.t,cx+w/2,y-3); x.textAlign='left'; cx+=w+12; }); }
 
-async function historiaProducto(c,p){ const x=c.getContext('2d'); x.fillStyle=C().bg; x.fillRect(0,0,1080,1920);
+// historia de prenda: las fotos ocupan 3/4 de la imagen y la información el 1/4 de abajo
+async function historiaProducto(c,p){ const x=c.getContext('2d'),W=1080,FH=1440; x.fillStyle=C().bg; x.fillRect(0,0,W,1920);
+  const fotos=(await Promise.all(p.fotos.slice(0,4).map(u=>cargarImg(u).catch(()=>null)))).filter(Boolean); const g=8,cw=(W-g)/2,ch=(FH-g)/2;
+  if(fotos.length<=1) cover(x,fotos[0]||null,0,0,W,FH,0.25);
+  else if(fotos.length===2){ cover(x,fotos[0],0,0,cw,FH,0.3); cover(x,fotos[1],cw+g,0,cw,FH,0.3); }
+  else if(fotos.length===3){ cover(x,fotos[0],0,0,W,ch,0.3); cover(x,fotos[1],0,ch+g,cw,ch,0.3); cover(x,fotos[2],cw+g,ch+g,cw,ch,0.3); }
+  else for(let i=0;i<4;i++) cover(x,fotos[i],(i%2)*(cw+g),Math.floor(i/2)*(ch+g),cw,ch,0.3);
+  const pw=pill(x,DB.drop.estado||'PREVENTA',48,52,60,C().etiqueta||C().texto,C().etiquetaTexto||C().bg,28); if(DB.drop.fecha) pill(x,DB.drop.fecha.toUpperCase(),48+pw+12,52,60,rgba(C().bg,.8),C().texto,26);
+  x.fillStyle=C().bg; x.fillRect(0,FH,W,1920-FH); x.fillStyle=C().texto; x.fillRect(0,FH,W,4);
+  const L=56; logo(x,W-L-180,FH+34,180);
+  x.fillStyle=C().suave; x.font='700 24px Inter'; sp(x,6); x.fillText((p.colab||'').toUpperCase().slice(0,40),L,FH+62); sp(x,0);
+  // nombre: si no cabe en grande, se achica; si aun así no cabe, se corta con "…"
+  let nom=(p.nombre||'').toUpperCase(); x.fillStyle=C().texto; const ns=fitFont(x,nom,'#px Anton',80,W-2*L); if(ns<44){ x.font='44px Anton'; while(nom.length>4&&x.measureText(nom+'…').width>W-2*L) nom=nom.slice(0,-1); nom=nom.trim()+'…'; } x.fillText(nom,L,FH+148);
+  // color y tallas en un renglón
+  let cx=L; x.fillStyle=C().suave; x.font='500 28px Inter'; if(p.detalle){ x.fillText(p.detalle,L,FH+196); cx=L+x.measureText(p.detalle).width+24; }
+  x.font='800 20px Inter'; p.tallas.filter(t=>t.on).forEach(t=>{ const w=Math.max(46,x.measureText(t.t).width+26); if(cx+w>W-L) return; x.strokeStyle=rgba(C().texto,.5); x.lineWidth=2; rr(x,cx,FH+168,w,38,19); x.stroke(); x.fillStyle=C().texto; x.textAlign='center'; x.fillText(t.t,cx+w/2,FH+194); x.textAlign='left'; cx+=w+8; });
+  // precios (izquierda) y apartado (derecha)
+  const top=FH+232, bw=310, bh=196, bx=W-L-bw;
+  if(p.antes>p.precio){ x.font='46px Anton'; x.fillStyle=rgba(C().texto,.45); const at=mx(p.antes), aw=x.measureText(at).width; x.fillText(at,L,top+50);
+    x.strokeStyle=C().acento; x.lineWidth=5; x.beginPath(); x.moveTo(L-4,top+33); x.lineTo(L+aw+4,top+33); x.stroke();
+    x.font='40px Anton'; const t=pct(p), tw=x.measureText(t).width+28; corte(x,L+aw+18,top+4,tw+18,56,C().acento); x.fillStyle='#fff'; x.fillText(t,L+aw+32,top+48); }
+  else { x.fillStyle=C().suave; x.font='700 24px Inter'; sp(x,6); x.fillText('PRECIO',L,top+40); sp(x,0); }
+  x.fillStyle=C().texto; fitFont(x,mx(p.precio),'#px Anton',120,bx-L-24); x.fillText(mx(p.precio),L,top+180);
+  if(p.anticipo) cajaApartado(x,bx,top-6,bw,bh,p); }
+async function historiaProductoVieja(c,p){ const x=c.getContext('2d'); x.fillStyle=C().bg; x.fillRect(0,0,1080,1920);
   const fotos=await Promise.all(p.fotos.slice(0,4).map(u=>cargarImg(u).catch(()=>null))); const gap=8,cw=(1080-gap)/2,ch=500;
   if(fotos.length===1) cover(x,fotos[0],0,0,1080,1008,0.2); else for(let i=0;i<4;i++) cover(x,fotos[i%fotos.length]||null,(i%2)*(cw+gap),Math.floor(i/2)*(ch+gap),cw,ch,0.3);
   const pw=pill(x,DB.drop.estado||'PREVENTA',48,52,60,C().etiqueta||C().texto,C().etiquetaTexto||C().bg,28); if(DB.drop.fecha) pill(x,DB.drop.fecha.toUpperCase(),48+pw+12,52,60,rgba(C().bg,.8),C().texto,26);
@@ -434,7 +477,7 @@ async function bajar(lista){
 }
 $('#bajar').onclick=()=>bajar(HECHAS);
 
-pintarPrendas(); pintarColores(); pintarTipos(); pintarPortada();
+pintarPrendas(); pintarColores(); pintarTipos(); pintarPortada(); pintarMult();
 if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{})); }
 </script>
 </body>
