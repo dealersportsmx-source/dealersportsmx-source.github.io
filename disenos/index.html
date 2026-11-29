@@ -322,6 +322,11 @@ function rr(x,X,Y,w,h,r){ x.beginPath(); x.roundRect(X,Y,w,h,r); }
 function sp(x,px){ x.letterSpacing=px+'px'; }
 function corte(x,X,Y,w,h,fill,stroke){ x.beginPath(); x.moveTo(X,Y); x.lineTo(X+w,Y); x.lineTo(X+w-h*0.45,Y+h); x.lineTo(X,Y+h); x.closePath(); if(fill){x.fillStyle=fill;x.fill();} if(stroke){x.strokeStyle=stroke;x.lineWidth=3;x.stroke();} }
 function grad(x,y0,y1,a0,a1,w){ const g=x.createLinearGradient(0,y0,0,y1); g.addColorStop(0,rgba(C().bg,a0)); g.addColorStop(1,rgba(C().bg,a1)); x.fillStyle=g; x.fillRect(0,y0,w,y1-y0); }
+// nombre de prenda con tamaño FIJO: si no cabe, pasa a un 2º renglón (mismo tamaño); si aún no cabe, "…"
+function renglones(x,t,font,maxW,maxL){ x.font=font; const ws=(t||'').split(/\s+/).filter(Boolean); const out=[]; let cur='';
+  ws.forEach(w=>{ const p=cur?cur+' '+w:w; if(!cur||x.measureText(p).width<=maxW) cur=p; else { out.push(cur); cur=w; } }); if(cur) out.push(cur);
+  if(out.length>maxL){ let last=out.slice(maxL-1).join(' '); while(last.length>1&&x.measureText(last+'…').width>maxW) last=last.slice(0,-1); out.length=maxL-1; out.push(last.trim()+'…'); }
+  return out.map(l=>{ while(l.length>1&&x.measureText(l).width>maxW) l=l.slice(0,-2)+'…'; return l; }); }
 function fitFont(x,t,tpl,size,max){ let s=size; do{ x.font=tpl.replace('#',s); s-=4; }while(x.measureText(t).width>max&&s>30); return s+4; }
 function pill(x,t,X,Y,h,bg,fg,size,align){ x.font=`900 ${size}px Inter`; sp(x,4); const w=x.measureText(t).width+h*0.9; const X0=align==='right'?X-w:X; x.fillStyle=bg; rr(x,X0,Y,w,h,h/2); x.fill(); x.fillStyle=fg; x.textBaseline='middle'; x.fillText(t,X0+h*0.45,Y+h/2+1); x.textBaseline='alphabetic'; sp(x,0); return w; }
 function contador(x,t,X,Y){ x.font='700 26px Inter'; sp(x,4); const w=x.measureText(t).width+40; x.strokeStyle=rgba(C().texto,.5); x.lineWidth=2; rr(x,X-w,Y,w,50,25); x.stroke(); x.fillStyle=C().texto; x.fillText(t,X-w+20,Y+34); sp(x,0); }
@@ -339,7 +344,9 @@ function tallasRedondas(x,p,L,y){ x.fillStyle=C().suave; x.font='700 26px Inter'
   p.tallas.filter(t=>t.on).forEach(t=>{ const w=Math.max(66,x.measureText(t.t).width+38); if(cx+w>1040) return; x.strokeStyle=rgba(C().texto,.5); x.lineWidth=2.5; rr(x,cx,y-40,w,56,28); x.stroke(); x.fillStyle=C().texto; x.textAlign='center'; x.fillText(t.t,cx+w/2,y-3); x.textAlign='left'; cx+=w+12; }); }
 
 // historia de prenda: las fotos ocupan 3/4 de la imagen y la información el 1/4 de abajo
-async function historiaProducto(c,p){ const x=c.getContext('2d'),W=1080,FH=1440; x.fillStyle=C().bg; x.fillRect(0,0,W,1920);
+async function historiaProducto(c,p){ const x=c.getContext('2d'),W=1080,L=56,NF='66px Anton',NL=70;
+  const nomL=renglones(x,(p.nombre||'').toUpperCase(),NF,W-2*L,2), d=(nomL.length-1)*NL, FH=1440-d; // nombre de 2 renglones: las fotos ceden ese espacio
+  x.fillStyle=C().bg; x.fillRect(0,0,W,1920);
   const fotos=(await Promise.all(p.fotos.slice(0,4).map(u=>cargarImg(u).catch(()=>null)))).filter(Boolean); const g=8,cw=(W-g)/2,ch=(FH-g)/2;
   if(fotos.length<=1) cover(x,fotos[0]||null,0,0,W,FH,0.25);
   else if(fotos.length===2){ cover(x,fotos[0],0,0,cw,FH,0.3); cover(x,fotos[1],cw+g,0,cw,FH,0.3); }
@@ -347,15 +354,15 @@ async function historiaProducto(c,p){ const x=c.getContext('2d'),W=1080,FH=1440;
   else for(let i=0;i<4;i++) cover(x,fotos[i],(i%2)*(cw+g),Math.floor(i/2)*(ch+g),cw,ch,0.3);
   const pw=pill(x,DB.drop.estado||'PREVENTA',48,52,60,C().etiqueta||C().texto,C().etiquetaTexto||C().bg,28); if(DB.drop.fecha) pill(x,DB.drop.fecha.toUpperCase(),48+pw+12,52,60,rgba(C().bg,.8),C().texto,26);
   x.fillStyle=C().bg; x.fillRect(0,FH,W,1920-FH); x.fillStyle=C().texto; x.fillRect(0,FH,W,4);
-  const L=56; logo(x,W-L-180,FH+34,180);
-  x.fillStyle=C().suave; x.font='700 24px Inter'; sp(x,6); x.fillText((p.colab||'').toUpperCase().slice(0,40),L,FH+62); sp(x,0);
-  // nombre: si no cabe en grande, se achica; si aun así no cabe, se corta con "…"
-  let nom=(p.nombre||'').toUpperCase(); x.fillStyle=C().texto; const ns=fitFont(x,nom,'#px Anton',80,W-2*L); if(ns<44){ x.font='44px Anton'; while(nom.length>4&&x.measureText(nom+'…').width>W-2*L) nom=nom.slice(0,-1); nom=nom.trim()+'…'; } x.fillText(nom,L,FH+148);
+  const LW=170; logo(x,W-L-LW,FH+30,LW); // logo arriba a la derecha, el nombre siempre va abajo de él
+  x.fillStyle=C().suave; x.font='700 24px Inter'; sp(x,6); let col=(p.colab||'').toUpperCase(); while(col.length>1&&x.measureText(col).width>W-2*L-LW-30) col=col.slice(0,-1); x.fillText(col,L,FH+62); sp(x,0);
+  // nombre: mismo tamaño en todas las prendas (1 o 2 renglones)
+  x.fillStyle=C().texto; x.font=NF; nomL.forEach((l,i)=>x.fillText(l,L,FH+150+i*NL)); const B=FH+d; // B = base para lo de abajo
   // color y tallas en un renglón
-  let cx=L; x.fillStyle=C().suave; x.font='500 28px Inter'; if(p.detalle){ x.fillText(p.detalle,L,FH+196); cx=L+x.measureText(p.detalle).width+24; }
-  x.font='800 20px Inter'; listaTallas(p).forEach(t=>{ const w=Math.max(46,x.measureText(t.t).width+26); if(cx+w>W-L) return; x.strokeStyle=rgba(C().texto,.5); x.lineWidth=2; rr(x,cx,FH+168,w,38,19); x.stroke(); x.fillStyle=C().texto; x.textAlign='center'; x.fillText(t.t,cx+w/2,FH+194); x.textAlign='left'; cx+=w+8; });
+  let cx=L; x.fillStyle=C().suave; x.font='500 28px Inter'; if(p.detalle){ x.fillText(p.detalle,L,B+196); cx=L+x.measureText(p.detalle).width+24; }
+  x.font='800 20px Inter'; listaTallas(p).forEach(t=>{ const w=Math.max(46,x.measureText(t.t).width+26); if(cx+w>W-L) return; x.strokeStyle=rgba(C().texto,.5); x.lineWidth=2; rr(x,cx,B+168,w,38,19); x.stroke(); x.fillStyle=C().texto; x.textAlign='center'; x.fillText(t.t,cx+w/2,B+194); x.textAlign='left'; cx+=w+8; });
   // precios (izquierda) y apartado (derecha)
-  const top=FH+232, bw=310, bh=196, bx=W-L-bw;
+  const top=B+232, bw=310, bh=196, bx=W-L-bw;
   if(p.antes>p.precio){ x.font='46px Anton'; x.fillStyle=rgba(C().texto,.45); const at=mx(p.antes), aw=x.measureText(at).width; x.fillText(at,L,top+50);
     x.strokeStyle=C().acento; x.lineWidth=5; x.beginPath(); x.moveTo(L-4,top+33); x.lineTo(L+aw+4,top+33); x.stroke();
     x.font='40px Anton'; const t=pct(p), tw=x.measureText(t).width+28; corte(x,L+aw+18,top+4,tw+18,56,C().acento); x.fillStyle='#fff'; x.fillText(t,L+aw+32,top+48); }
@@ -397,11 +404,12 @@ async function postPortada(c){ const est=DB.drop.estilo||'foto'; if(est==='promo
   fitFont(x,t2,'#px Anton',96,960); x.lineWidth=3; x.strokeStyle=C().texto; x.strokeText(t2,L,1150); corte(x,L,1188,150,10,C().acento);
   x.fillStyle=C().suave; x.font='600 30px Inter'; x.fillText(DB.drop.resumen||'',L,1262); if(totalCarrusel()>1){ contador(x,'1/'+totalCarrusel(),1020,1222); desliza(x,1020,1300,24); } }
 async function postLamina(c,p,i){ const x=c.getContext('2d'),W=1080,H=1350; x.fillStyle=C().bg; x.fillRect(0,0,W,H);
-  const fotos=await Promise.all(p.fotos.slice(0,2).map(u=>cargarImg(u).catch(()=>null))); const gap=8,cw=(W-gap)/2,ch=700;
+  const NF='92px Anton',NL=96, nomL=renglones(x,(p.nombre||'').toUpperCase(),NF,960,2), d=(nomL.length-1)*NL;
+  const fotos=await Promise.all(p.fotos.slice(0,2).map(u=>cargarImg(u).catch(()=>null))); const gap=8,cw=(W-gap)/2,ch=700-d;
   if(fotos.length<2) cover(x,fotos[0]||null,0,0,W,ch,0.2); else { cover(x,fotos[0],0,0,cw,ch,0.25); cover(x,fotos[1],cw+gap,0,cw,ch,0.25); }
   contador(x,(i+2)+'/'+totalCarrusel(),1020,40);
-  const L=60; let y=760; x.fillStyle=C().suave; x.font='700 26px Inter'; sp(x,7); x.fillText((p.colab||'').toUpperCase(),L,y); sp(x,0);
-  y+=118; x.fillStyle=C().texto; fitFont(x,p.nombre,'#px Anton',120,960); x.fillText(p.nombre,L,y); y+=52; x.fillStyle=C().suave; x.font='500 32px Inter'; x.fillText(p.detalle||'',L,y);
+  const L=60; let y=760-d; x.fillStyle=C().suave; x.font='700 26px Inter'; sp(x,7); x.fillText((p.colab||'').toUpperCase(),L,y); sp(x,0);
+  y+=110; x.fillStyle=C().texto; x.font=NF; nomL.forEach((l,i)=>x.fillText(l,L,y+i*NL)); y+=d+60; x.fillStyle=C().suave; x.font='500 32px Inter'; x.fillText(p.detalle||'',L,y);
   y+=70; let cx=L; x.font='800 24px Inter'; listaTallas(p).forEach(t=>{ const w=Math.max(60,x.measureText(t.t).width+32); if(cx+w>1040) return; corte(x,cx,y-38,w+12,52,null,rgba(C().texto,.45)); x.fillStyle=C().texto; x.textAlign='center'; x.fillText(t.t,cx+w/2,y-3); x.textAlign='left'; cx+=w+22; });
   y+=58; const ay=y; x.font='120px Anton'; x.fillStyle=C().texto; x.fillText(mx(p.precio),L,y+110); const aw=x.measureText(mx(p.precio)).width;
   if(p.antes>p.precio){ x.font='600 30px Inter'; x.fillStyle=rgba(C().texto,.5); const at='Antes '+mx(p.antes),atw=x.measureText(at).width; x.fillText(at,L+aw+30,y+50); x.strokeStyle=C().acento; x.lineWidth=4; x.beginPath(); x.moveTo(L+aw+30,y+40); x.lineTo(L+aw+30+atw,y+40); x.stroke(); x.fillStyle=C().acento; x.font='800 30px Inter'; x.fillText(pct(p),L+aw+30,y+100); }
