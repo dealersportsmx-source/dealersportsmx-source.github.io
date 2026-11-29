@@ -467,11 +467,11 @@ $('#generar').onclick=async()=>{
     if(!LOGO) LOGO=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src='logo.png';});
     const tareas=[]; const T=k=>DB.tipos.includes(k);
     if(T('pp')) tareas.push(['post-1-portada',1080,1350,c=>postPortada(c)]);
-    if(T('pl')) DB.prendas.forEach((p,i)=>tareas.push([`post-${i+2}-${slug(p.nombre)}`,1080,1350,c=>postLamina(c,p,i)]));
+    if(T('pl')) DB.prendas.forEach((p,i)=>tareas.push([`post-${i+2}-${slug(p.nombre).slice(0,40).replace(/-$/,'')}`,1080,1350,c=>postLamina(c,p,i)]));
     if(T('pc')) tareas.push([`post-${totalCarrusel()}-como-apartar`,1080,1350,c=>postCierre(c)]);
     if(T('pr')) tareas.push(['post-promo',1080,1350,c=>postPromo(c)]);
     if(T('hp')) tareas.push(['historia-1-portada',1080,1920,c=>historiaPortada(c)]);
-    if(T('hl')) DB.prendas.forEach((p,i)=>tareas.push([`historia-${i+2}-${slug(p.nombre)}`,1080,1920,c=>historiaProducto(c,p)]));
+    if(T('hl')) DB.prendas.forEach((p,i)=>tareas.push([`historia-${i+2}-${slug(p.nombre).slice(0,40).replace(/-$/,'')}`,1080,1920,c=>historiaProducto(c,p)]));
     if(T('hc')) tareas.push(['historia-ultima-como-apartar',1080,1920,c=>historiaCierre(c)]);
     $('#prev').innerHTML=''; HECHAS=[];
     for(const [nombre,w,h,fn] of tareas){ const c=document.createElement('canvas'); c.width=w; c.height=h; await fn(c);
@@ -480,8 +480,8 @@ $('#generar').onclick=async()=>{
   }catch(e){ $('#prev').innerHTML=`<p class="note">No se pudo generar: ${esc(e.message||e)}</p>`; }
   $('#generar').disabled=false;
 };
-// nombre de la carpeta: título del drop + fecha de hoy
-function nombreCarpeta(){ const d=new Date(), f=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+// nombre de la carpeta: título del drop + fecha y HORA (cada vez que guardas es una carpeta nueva, no se revuelven con las anteriores)
+function nombreCarpeta(){ const d=new Date(), z=n=>String(n).padStart(2,'0'), f=`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}h${z(d.getMinutes())}`;
   const t=slug([DB.drop.t1,DB.drop.t2].filter(Boolean).join(' ')).slice(0,40); return 'dealer-'+(t||'disenos')+'-'+f; }
 // ZIP sin compresión (las PNG ya vienen comprimidas)
 const CRC=(()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } return t; })();
