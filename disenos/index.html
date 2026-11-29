@@ -261,7 +261,10 @@ window.recibirLote=function(items,info){ info=info||{}; const marca=info.marca||
   DB.prendas=[]; // cada envío de la extensión es un lote nuevo (como antes en Historias)
   (items||[]).forEach(it=>{ const fotos=(it.fotos||[]).filter(Boolean); if(!fotos.length&&!it.nombre) return;
     const usd=parseFloat(String(it.precioUsd||'').replace(/[^0-9.]/g,''))||0, antes=parseFloat(String(it.precioAntesUsd||'').replace(/[^0-9.]/g,''))||0;
-    const color=String(it.color||'').trim(); let nom=String(it.nombre||''); if(color) nom=nom.replace(new RegExp('\\s+(in|en)\\s+'+color.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*$','i'),'');
+    let color=String(it.color||'').trim(), nom=String(it.nombre||'');
+    // si la tienda no mandó el color pero viene en el nombre ("… Jacket in Black Rose Thorn"), se pasa al renglón del color
+    if(!color){ const m=nom.match(/^(.{6,}?)\s+in\s+((?:\S+\s*){1,5})$/i); if(m){ nom=m[1]; color=m[2].trim().replace(/\b\w/g,ch=>ch.toUpperCase()); } }
+    if(color) nom=nom.replace(new RegExp('\\s+(in|en)\\s+'+color.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*$','i'),'');
     DB.prendas.push(nuevaPrenda({marca,colab:(marca||'').toUpperCase(),nombre:limpiaNombre(nom),detalle:color,fotosTodas:fotos,fotos:fotos.slice(0,4),
       tallas:tallasTodas(it.tallas),usd,usdAntes:antes>usd?antes:0})); n++; });
   if(info.coleccion&&!DB.drop.colab){ DB.drop.colab=(marca+' · '+info.coleccion).toUpperCase(); $('#colab').value=DB.drop.colab; }
