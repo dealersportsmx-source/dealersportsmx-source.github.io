@@ -402,10 +402,9 @@ function datosPortada(x,X,Y,w,h){ const g=16;
   ds.forEach(([a,b],i)=>{ const bx=X+i*(bw+g), cx=bx+bw/2; x.strokeStyle=rgba(C().texto,.35); x.lineWidth=3; rr(x,bx,Y,bw,h,18); x.stroke(); x.textAlign='center';
     x.fillStyle=C().suave; x.font=`700 ${sa}px Inter`; sp(x,4); x.fillText(a,cx+2,Y+h*0.36); sp(x,0); // +2: el espaciado deja un hueco al final
     x.fillStyle=C().texto; x.font=`${sb}px Anton`; x.fillText(b,cx,Y+h*0.8); x.textAlign='left'; }); }
-// renglón final en cuadrícula: arriba "DESDE" | "MANDA DM PARA APARTAR"; abajo "$1,290" | "DESLIZA →" (mismas líneas base)
-function pieVenta(x,L,R,y){ const d=desdePrecio(), top=y-72, base=y+8;
-  if(d){ x.fillStyle=C().suave; x.font='700 24px Inter'; sp(x,6); x.fillText('DESDE',L,top); sp(x,0); x.fillStyle=C().texto; x.font='84px Anton'; x.fillText(mx(d),L-3,base); }
-  x.textAlign='right'; x.fillStyle=C().texto; x.font='800 30px Inter'; x.fillText((DB.drop.cta||'MANDA DM PARA APARTAR').toUpperCase(),R,top); desliza(x,R+5,base,26); x.textAlign='left'; }
+// renglón final: "MANDA DM PARA APARTAR" a la izquierda y "DESLIZA →" a la derecha, misma línea base
+// (sin "desde $": los precios ya salen en cada historia)
+function pieVenta(x,L,R,y){ x.fillStyle=C().texto; x.font='800 32px Inter'; x.fillText((DB.drop.cta||'MANDA DM PARA APARTAR').toUpperCase(),L,y); desliza(x,R+5,y,28); }
 function barraArriba(x,W,h){ x.fillStyle=C().bg; x.fillRect(0,0,W,h); const lw=250; logo(x,56,(h-lw*LOGO.height/LOGO.width)/2,lw);
   pill(x,(DB.drop.estado||'NEW DROP').toUpperCase(),W-56,(h-60)/2,60,C().etiqueta||C().texto,C().etiquetaTexto||C().bg,26,'right'); }
 // logo de la marca del drop (los mismos de Historias); si no hay, se escribe el nombre con letras
@@ -421,12 +420,13 @@ async function titulosPortada(x,L,yb,maxW){ const t1=(DB.drop.t1||'').toUpperCas
   const y2=yb+125; fitFont(x,t2,'#px Anton',110,maxW); x.lineWidth=4; x.strokeStyle=C().texto; x.strokeText(t2,L,y2); corte(x,L,y2+24,170,12,C().acento); return y2+36; }
 // A · Póster: foto grande con corte en diagonal
 async function hpPoster(c){ const x=c.getContext('2d'),W=1080,H=1920; x.fillStyle=C().bg; x.fillRect(0,0,W,H);
-  const f=await cargarImg(fotoPortada()).catch(()=>null); cover(x,f,0,150,W,980,encuadre());
-  x.fillStyle=C().bg; x.beginPath(); x.moveTo(0,1130); x.lineTo(W,1030); x.lineTo(W,H); x.lineTo(0,H); x.closePath(); x.fill();
-  x.strokeStyle=C().acento; x.lineWidth=10; x.beginPath(); x.moveTo(0,1130); x.lineTo(W,1030); x.stroke();
-  barraArriba(x,W,150); const L=64; let y=await titulosPortada(x,L,1290,W-2*L);
+  // foto más grande (hasta 1300): el bloque de abajo ya no lleva "desde $"
+  const f=await cargarImg(fotoPortada()).catch(()=>null); cover(x,f,0,150,W,1150,encuadre());
+  x.fillStyle=C().bg; x.beginPath(); x.moveTo(0,1300); x.lineTo(W,1200); x.lineTo(W,H); x.lineTo(0,H); x.closePath(); x.fill();
+  x.strokeStyle=C().acento; x.lineWidth=10; x.beginPath(); x.moveTo(0,1300); x.lineTo(W,1200); x.stroke();
+  barraArriba(x,W,150); const L=64; let y=await titulosPortada(x,L,1462,W-2*L);
   if(DB.drop.resumen){ x.fillStyle=C().suave; x.font='600 28px Inter'; x.fillText(DB.drop.resumen,L,y+44); }
-  datosPortada(x,L,1530,W-2*L,170); pieVenta(x,L,W-L,1840); }
+  datosPortada(x,L,1690,W-2*L,130); pieVenta(x,L,W-L,1876); }
 // B · Mosaico: las prendas del drop en cuadrícula
 async function hpMosaico(c){ const x=c.getContext('2d'),W=1080,H=1920; x.fillStyle=C().bg; x.fillRect(0,0,W,H);
   let us=(DB.drop.sel||[]).filter(Boolean); if(us.length<4) us=DB.prendas.map(p=>p.fotos[0]).filter(Boolean); const n=us.length>=9?9:us.length>=6?6:4;
