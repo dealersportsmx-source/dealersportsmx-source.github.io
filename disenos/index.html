@@ -90,6 +90,15 @@ input:not([type=checkbox]):not([type=color]):not([type=file]),select,textarea{di
     <label>Tallas en las imágenes<select id="tallasModo"><option value="mostrar">Mostrar las tallas</option><option value="todas">Decir "Todas las tallas"</option><option value="ocultar">No poner tallas</option></select></label>
   </div>
   <div class="g2">
+    <label>Estilo de la portada de historia<select id="estiloH"><option value="poster">Póster (foto con corte)</option><option value="mosaico">Mosaico de prendas</option><option value="cartas">Cartas con "NEW DROP" de fondo</option><option value="foto">Clásica</option></select></label>
+    <label>Logo de la marca en la portada<select id="logoMarca"><option value="">Sí, si lo tenemos</option><option value="no">No, escribir el nombre</option></select></label>
+  </div>
+  <div class="g3">
+    <label>Entrega estimada<input id="entrega" placeholder="10–15 DÍAS"></label>
+    <label>Envío gratis desde<input id="envio" placeholder="+$3,000"></label>
+    <label>Cómo apartar<input id="cta" placeholder="MANDA DM PARA APARTAR"></label>
+  </div>
+  <div class="g2">
     <label>Encuadre de las fotos<select id="encuadre"><option value="0.1">Arriba</option><option value="0.4">Centro</option><option value="0.85">Abajo</option></select></label>
   </div>
   <div class="note"><b>Fotos de portada y promo</b> (toca para escoger, el número es el orden; la 1 es la foto grande). Salen las fotos de tus prendas y las que subas aquí.</div>
@@ -190,7 +199,7 @@ function anticipo(precio){ if(!P) return Math.round(precio*0.3/50)*50; try{ retu
 function pintarMult(){ const m=multDrop(), tc=(()=>{ try{ return P.cargar().tc; }catch(e){ return 18; } })();
   const mar=[...new Set(DB.prendas.map(p=>p.marca).filter(Boolean))]; const txt=mar.map(n=>{ let k=m; if(!k){ try{ k=P.calcular(1,n).mult; }catch(e){} } return `${n} ×${(k||0).toFixed(2)}`; }).join(' · ');
   $('#multInfo').textContent=`Cotización: USD × ${m?m.toFixed(2)+' (el que pusiste)':'multiplicador de la marca'} × dólar $${tc}${txt?' — '+txt:''}. Si cambias el % o el multiplicador, dale "Recalcular precios".`; }
-['t1','t2','estado','fecha','colab','resumen','promo','urgencia','cinta','estilo','pct','mult','tallasModo'].forEach(k=>{ const el=$('#'+k); el.value=DB.drop[k]||(k==='tallasModo'?'mostrar':''); el.oninput=el.onchange=()=>{ DB.drop[k]=el.value; guardar(); }; });
+['t1','t2','estado','fecha','colab','resumen','promo','urgencia','cinta','estilo','pct','mult','tallasModo','estiloH','logoMarca','entrega','envio','cta'].forEach(k=>{ const el=$('#'+k); el.value=DB.drop[k]||(k==='tallasModo'?'mostrar':k==='estiloH'?'poster':''); el.oninput=el.onchange=()=>{ DB.drop[k]=el.value; guardar(); }; });
 
 /* ---------- fotos de portada / promo: se escogen de las prendas o se suben (las subidas se guardan achicadas) ---------- */
 if(!Array.isArray(DB.drop.subidas)) DB.drop.subidas=DB.drop.portadaData?[DB.drop.portadaData]:[];
@@ -255,7 +264,7 @@ function tallasTodas(ts){ let l=[...new Set((ts||[]).map(t=>corta(t.t||t)).filte
   l.sort((a,b)=>{ const i=ORDEN_T.indexOf(a), j=ORDEN_T.indexOf(b); return (i<0?99:i)-(j<0?99:j); }); return l.map(t=>({t,on:true})); }
 window.recibirLote=function(items,info){ info=info||{}; const marca=info.marca||''; let n=0;
   const fresca=leerDB(); fresca.drop.subidas=fresca.drop.subidas||[]; fresca.drop.sel=fresca.drop.sel||[]; fresca.cierre=fresca.cierre||{}; DB=fresca; // siempre con tu configuración guardada más nueva
-  ['t1','t2','estado','fecha','colab','resumen','promo','urgencia','cinta','estilo','pct','mult','tallasModo'].forEach(k=>{ const el=$('#'+k); if(el) el.value=DB.drop[k]||(k==='estilo'?'foto':k==='tallasModo'?'mostrar':''); });
+  ['t1','t2','estado','fecha','colab','resumen','promo','urgencia','cinta','estilo','pct','mult','tallasModo','estiloH','logoMarca','entrega','envio','cta'].forEach(k=>{ const el=$('#'+k); if(el) el.value=DB.drop[k]||(k==='estilo'?'foto':k==='tallasModo'?'mostrar':k==='estiloH'?'poster':''); });
   ['kicker','titulo','p1','d1','p2','d2','p3','d3','p4','d4','p5','d5','caja','caja2'].forEach(k=>{ const el=$('#c_'+k); if(el) el.value=DB.cierre[k]||''; });
   pintarColores();
   DB.prendas=[]; // cada envío de la extensión es un lote nuevo (como antes en Historias)
@@ -384,7 +393,62 @@ async function historiaProductoVieja(c,p){ const x=c.getContext('2d'); x.fillSty
   x.fillStyle=C().suave; x.font='700 26px Inter'; sp(x,7); x.fillText(p.antes>p.precio?'AHORA':'PRECIO',L,y); sp(x,0); y+=140; x.fillStyle=C().texto; x.font='140px Anton'; x.fillText(mx(p.precio),L,y);
   if(p.anticipo) cajaApartado(x,1080-L-380,top,380,y+8-top,p);
   const lh=260*LOGO.height/LOGO.width, ly=1920-lh-48; x.fillStyle=C().linea; x.fillRect(L,ly-22,1080-2*L,3); logo(x,(1080-260)/2,ly,260); }
-async function historiaPortada(c){ const x=c.getContext('2d'),W=1080; x.fillStyle=C().bg; x.fillRect(0,0,W,1920); const f=await cargarImg(fotoPortada()).catch(()=>null);
+/* ---------- portadas de historia nuevas (dic 2026): llevan entrega, anticipo 30 %, desde $, envío y cómo apartar ---------- */
+const desdePrecio=()=>{ const ps=DB.prendas.map(p=>p.precio).filter(v=>v>0); return ps.length?Math.min(...ps):0; };
+// 3 cuadros de datos: entrega estimada · aparta con 30 % · envío gratis
+function datosPortada(x,X,Y,w,h){ const g=14, bw=(w-2*g)/3;
+  const ds=[['ENTREGA ESTIMADA',(DB.drop.entrega||'10–15 DÍAS').toUpperCase()],['APARTA CON','30 %'],['ENVÍO GRATIS',(DB.drop.envio||'+$3,000').toUpperCase()]];
+  ds.forEach(([a,b],i)=>{ const bx=X+i*(bw+g); x.strokeStyle=rgba(C().texto,.35); x.lineWidth=3; rr(x,bx,Y,bw,h,18); x.stroke();
+    x.fillStyle=C().suave; x.textAlign='center'; fitFont(x,a,'700 #px Inter',22,bw-24); sp(x,3); x.fillText(a,bx+bw/2,Y+h*0.36); sp(x,0);
+    x.fillStyle=i===1?(C().caja||C().texto):C().texto; fitFont(x,b,'#px Anton',Math.round(h*0.4),bw-28); x.fillText(b,bx+bw/2,Y+h*0.8); x.textAlign='left'; }); }
+// renglón final: "desde $X" a la izquierda y "Manda DM para apartar · desliza" a la derecha
+function pieVenta(x,L,R,y){ const d=desdePrecio();
+  if(d){ x.fillStyle=C().suave; x.font='700 24px Inter'; sp(x,6); x.fillText('DESDE',L,y-62); sp(x,0); x.fillStyle=C().texto; x.font='84px Anton'; x.fillText(mx(d),L,y+10); }
+  x.textAlign='right'; x.fillStyle=C().texto; x.font='800 30px Inter'; x.fillText((DB.drop.cta||'MANDA DM PARA APARTAR').toUpperCase(),R,y-30); desliza(x,R,y+12,26); x.textAlign='left'; }
+function barraArriba(x,W,h){ x.fillStyle=C().bg; x.fillRect(0,0,W,h); const lw=250; logo(x,56,(h-lw*LOGO.height/LOGO.width)/2,lw);
+  pill(x,(DB.drop.estado||'NEW DROP').toUpperCase(),W-56,(h-60)/2,60,C().etiqueta||C().texto,C().etiquetaTexto||C().bg,26,'right'); }
+// logo de la marca del drop (los mismos de Historias); si no hay, se escribe el nombre con letras
+const LOGOS_MARCA={dfyne:'dfyne',gymshark:'gymshark',youngla:'youngla','young-la':'youngla','darc-sport':'darc-sport',darcsport:'darc-sport','darc':'darc-sport','controlled-insanity':'controlled-insanity','civil-regime':'civil-regime','breathe-divinity':'breathe-divinity',breathedivinity:'breathe-divinity'};
+const logoMarcaCache=new Map();
+function logoMarca(){ const t=slug(DB.drop.t1||''), k=LOGOS_MARCA[t]||LOGOS_MARCA[t.split('-')[0]]||Object.keys(LOGOS_MARCA).filter(n=>t.startsWith(n)).map(n=>LOGOS_MARCA[n])[0];
+  if(!k||DB.drop.logoMarca==='no') return Promise.resolve(null); if(!logoMarcaCache.has(k)) logoMarcaCache.set(k,new Promise(ok=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=()=>ok(null); i.src='../historias/marcas/'+k+'.png'; })); return logoMarcaCache.get(k); }
+function dibujaLogoMarca(x,img,X,Y,maxW,maxH,align){ const s=Math.min(maxW/img.width,maxH/img.height), w=img.width*s, h=img.height*s; const t=document.createElement('canvas'); t.width=Math.ceil(w); t.height=Math.ceil(h);
+  const o=t.getContext('2d'); o.drawImage(img,0,0,w,h); o.globalCompositeOperation='source-in'; o.fillStyle=C().texto; o.fillRect(0,0,w,h); const X0=align==='center'?X-w/2:X; x.drawImage(t,X0,Y-h); return h; }
+// títulos: marca enorme (su logo si lo tenemos) y "NEW DROP" en contorno
+async function titulosPortada(x,L,yb,maxW){ const t1=(DB.drop.t1||'').toUpperCase().trim(), t2=(DB.drop.t2||'NEW DROP').toUpperCase().trim(); const lm=await logoMarca();
+  x.fillStyle=C().texto; if(lm) dibujaLogoMarca(x,lm,L,yb,maxW*0.88,140); else { fitFont(x,t1,'#px Anton',190,maxW); x.fillText(t1,L,yb); }
+  const y2=yb+125; fitFont(x,t2,'#px Anton',110,maxW); x.lineWidth=4; x.strokeStyle=C().texto; x.strokeText(t2,L,y2); corte(x,L,y2+24,170,12,C().acento); return y2+36; }
+// A · Póster: foto grande con corte en diagonal
+async function hpPoster(c){ const x=c.getContext('2d'),W=1080,H=1920; x.fillStyle=C().bg; x.fillRect(0,0,W,H);
+  const f=await cargarImg(fotoPortada()).catch(()=>null); cover(x,f,0,150,W,980,encuadre());
+  x.fillStyle=C().bg; x.beginPath(); x.moveTo(0,1130); x.lineTo(W,1030); x.lineTo(W,H); x.lineTo(0,H); x.closePath(); x.fill();
+  x.strokeStyle=C().acento; x.lineWidth=10; x.beginPath(); x.moveTo(0,1130); x.lineTo(W,1030); x.stroke();
+  barraArriba(x,W,150); const L=64; let y=await titulosPortada(x,L,1290,W-2*L);
+  if(DB.drop.resumen){ x.fillStyle=C().suave; x.font='600 28px Inter'; x.fillText(DB.drop.resumen,L,y+44); }
+  datosPortada(x,L,1530,W-2*L,170); pieVenta(x,L,W-L,1840); }
+// B · Mosaico: las prendas del drop en cuadrícula
+async function hpMosaico(c){ const x=c.getContext('2d'),W=1080,H=1920; x.fillStyle=C().bg; x.fillRect(0,0,W,H);
+  let us=(DB.drop.sel||[]).filter(Boolean); if(us.length<4) us=DB.prendas.map(p=>p.fotos[0]).filter(Boolean); const n=us.length>=9?9:us.length>=6?6:4;
+  const fs=await Promise.all(us.slice(0,n).map(u=>cargarImg(u).catch(()=>null))); const cols=n===4?2:3, rows=n/cols, g=6, top=150, gh=970, cw=(W-(cols-1)*g)/cols, ch=(gh-(rows-1)*g)/rows;
+  for(let i=0;i<n;i++) cover(x,fs[i]||null,(i%cols)*(cw+g),top+Math.floor(i/cols)*(ch+g),cw,ch,0.2);
+  x.fillStyle=C().texto; x.fillRect(0,top+gh,W,6); barraArriba(x,W,150);
+  const cnt=DB.prendas.length; if(cnt){ const t=cnt+(cnt===1?' PRENDA NUEVA':' PRENDAS NUEVAS'); pill(x,t,W-56,top+gh-84,64,C().bg,C().texto,26,'right'); }
+  const L=64; let y=await titulosPortada(x,L,1290,W-2*L); if(DB.drop.resumen){ x.fillStyle=C().suave; x.font='600 28px Inter'; x.fillText(DB.drop.resumen,L,y+44); }
+  datosPortada(x,L,1530,W-2*L,170); pieVenta(x,L,W-L,1840); }
+// C · Cartas: "NEW DROP" gigante de fondo y 3 fotos como cartas inclinadas
+async function hpCartas(c){ const x=c.getContext('2d'),W=1080,H=1920; x.fillStyle=C().bg; x.fillRect(0,0,W,H);
+  const t2=(DB.drop.t2||'NEW DROP').toUpperCase().trim().split(/\s+/); x.lineWidth=3; x.strokeStyle=rgba(C().texto,.22);
+  t2.slice(0,3).forEach((w,i)=>{ fitFont(x,w,'#px Anton',430,W-40); x.strokeText(w,20,520+i*400); });
+  let us=(DB.drop.sel||[]).filter(Boolean); if(us.length<3) us=DB.prendas.map(p=>p.fotos[0]).filter(Boolean); const fs=await Promise.all(us.slice(0,3).map(u=>cargarImg(u).catch(()=>null)));
+  const pos=[[-7,250,760],[6,830,760],[-1,540,700]]; // ángulo, centro x, centro y (la de en medio va encima)
+  pos.forEach(([a,cx,cy],i)=>{ const f=fs[i%Math.max(1,fs.length)]||null, w=440,h=600; x.save(); x.translate(cx,cy); x.rotate(a*Math.PI/180);
+    x.fillStyle=C().texto; rr(x,-w/2-10,-h/2-10,w+20,h+20,26); x.fill(); x.save(); rr(x,-w/2,-h/2,w,h,18); x.clip(); cover(x,f,-w/2,-h/2,w,h,0.2); x.restore(); x.restore(); });
+  barraArriba(x,W,150); const L=64; x.fillStyle=C().texto; const t1=(DB.drop.t1||'').toUpperCase().trim(), lm=await logoMarca(); if(lm) dibujaLogoMarca(x,lm,W/2,1320,W-2*L-80,190,'center'); else { fitFont(x,t1,'#px Anton',230,W-2*L); x.textAlign='center'; x.fillText(t1,W/2,1330); } x.textAlign='center';
+  const t2s=t2.join(' '); x.font='800 40px Inter'; sp(x,14); x.fillStyle=C().acento; x.fillText(t2s,W/2+7,1400); sp(x,0); x.textAlign='left';
+  if(DB.drop.resumen){ x.fillStyle=C().suave; x.font='600 30px Inter'; x.textAlign='center'; x.fillText(DB.drop.resumen,W/2,1460); x.textAlign='left'; }
+  datosPortada(x,L,1530,W-2*L,170); pieVenta(x,L,W-L,1840); }
+async function historiaPortada(c){ await Promise.all(['900 26px Inter','800 30px Inter','700 24px Inter','600 28px Inter','80px Anton'].map(f=>document.fonts.load(f).catch(()=>0))); const e=DB.drop.estiloH||'poster'; if(e==='poster') return hpPoster(c); if(e==='mosaico') return hpMosaico(c); if(e==='cartas') return hpCartas(c); return historiaPortadaClasica(c); }
+async function historiaPortadaClasica(c){ const x=c.getContext('2d'),W=1080; x.fillStyle=C().bg; x.fillRect(0,0,W,1920); const f=await cargarImg(fotoPortada()).catch(()=>null);
   // sin difuminado: barra arriba con logo, foto limpia, bloque sólido abajo
   cover(x,f,0,190,W,1000,encuadre()); logo(x,(W-280)/2,(190-280*LOGO.height/LOGO.width)/2,280); x.fillStyle=C().texto; x.fillRect(0,1190,W,4);
   const L=70; x.fillStyle=C().suave; x.font='700 30px Inter'; sp(x,8); x.fillText((DB.drop.colab||'').toUpperCase(),L,1290); sp(x,0);
