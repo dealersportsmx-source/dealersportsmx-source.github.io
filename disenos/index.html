@@ -395,16 +395,17 @@ async function historiaProductoVieja(c,p){ const x=c.getContext('2d'); x.fillSty
   const lh=260*LOGO.height/LOGO.width, ly=1920-lh-48; x.fillStyle=C().linea; x.fillRect(L,ly-22,1080-2*L,3); logo(x,(1080-260)/2,ly,260); }
 /* ---------- portadas de historia nuevas (dic 2026): llevan entrega, anticipo 30 %, desde $, envío y cómo apartar ---------- */
 const desdePrecio=()=>{ const ps=DB.prendas.map(p=>p.precio).filter(v=>v>0); return ps.length?Math.min(...ps):0; };
-// 3 cuadros de datos: entrega estimada · aparta con 30 % · envío gratis
-function datosPortada(x,X,Y,w,h){ const g=14, bw=(w-2*g)/3;
-  const ds=[['ENTREGA ESTIMADA',(DB.drop.entrega||'10–15 DÍAS').toUpperCase()],['APARTA CON','30 %'],['ENVÍO GRATIS',(DB.drop.envio||'+$3,000').toUpperCase()]];
-  ds.forEach(([a,b],i)=>{ const bx=X+i*(bw+g); x.strokeStyle=rgba(C().texto,.35); x.lineWidth=3; rr(x,bx,Y,bw,h,18); x.stroke();
-    x.fillStyle=C().suave; x.textAlign='center'; fitFont(x,a,'700 #px Inter',22,bw-24); sp(x,3); x.fillText(a,bx+bw/2,Y+h*0.36); sp(x,0);
-    x.fillStyle=i===1?(C().caja||C().texto):C().texto; fitFont(x,b,'#px Anton',Math.round(h*0.4),bw-28); x.fillText(b,bx+bw/2,Y+h*0.8); x.textAlign='left'; }); }
-// renglón final: "desde $X" a la izquierda y "Manda DM para apartar · desliza" a la derecha
-function pieVenta(x,L,R,y){ const d=desdePrecio();
-  if(d){ x.fillStyle=C().suave; x.font='700 24px Inter'; sp(x,6); x.fillText('DESDE',L,y-62); sp(x,0); x.fillStyle=C().texto; x.font='84px Anton'; x.fillText(mx(d),L,y+10); }
-  x.textAlign='right'; x.fillStyle=C().texto; x.font='800 30px Inter'; x.fillText((DB.drop.cta||'MANDA DM PARA APARTAR').toUpperCase(),R,y-30); desliza(x,R,y+12,26); x.textAlign='left'; }
+// 2 cuadros de datos: entrega estimada · envío gratis (mismo tamaño de letra en los dos)
+function datosPortada(x,X,Y,w,h){ const g=16;
+  const ds=[['ENTREGA ESTIMADA',(DB.drop.entrega||'10–15 DÍAS').toUpperCase()],['ENVÍO GRATIS',(DB.drop.envio||'+$3,000').toUpperCase()]], bw=(w-(ds.length-1)*g)/ds.length;
+  sp(x,4); const sa=Math.min(...ds.map(([a])=>fitFont(x,a,'700 #px Inter',24,bw-40))); sp(x,0); const sb=Math.min(...ds.map(([,b])=>fitFont(x,b,'#px Anton',Math.round(h*0.42),bw-40)));
+  ds.forEach(([a,b],i)=>{ const bx=X+i*(bw+g), cx=bx+bw/2; x.strokeStyle=rgba(C().texto,.35); x.lineWidth=3; rr(x,bx,Y,bw,h,18); x.stroke(); x.textAlign='center';
+    x.fillStyle=C().suave; x.font=`700 ${sa}px Inter`; sp(x,4); x.fillText(a,cx+2,Y+h*0.36); sp(x,0); // +2: el espaciado deja un hueco al final
+    x.fillStyle=C().texto; x.font=`${sb}px Anton`; x.fillText(b,cx,Y+h*0.8); x.textAlign='left'; }); }
+// renglón final en cuadrícula: arriba "DESDE" | "MANDA DM PARA APARTAR"; abajo "$1,290" | "DESLIZA →" (mismas líneas base)
+function pieVenta(x,L,R,y){ const d=desdePrecio(), top=y-72, base=y+8;
+  if(d){ x.fillStyle=C().suave; x.font='700 24px Inter'; sp(x,6); x.fillText('DESDE',L,top); sp(x,0); x.fillStyle=C().texto; x.font='84px Anton'; x.fillText(mx(d),L-3,base); }
+  x.textAlign='right'; x.fillStyle=C().texto; x.font='800 30px Inter'; x.fillText((DB.drop.cta||'MANDA DM PARA APARTAR').toUpperCase(),R,top); desliza(x,R+5,base,26); x.textAlign='left'; }
 function barraArriba(x,W,h){ x.fillStyle=C().bg; x.fillRect(0,0,W,h); const lw=250; logo(x,56,(h-lw*LOGO.height/LOGO.width)/2,lw);
   pill(x,(DB.drop.estado||'NEW DROP').toUpperCase(),W-56,(h-60)/2,60,C().etiqueta||C().texto,C().etiquetaTexto||C().bg,26,'right'); }
 // logo de la marca del drop (los mismos de Historias); si no hay, se escribe el nombre con letras
