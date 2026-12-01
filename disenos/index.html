@@ -89,9 +89,10 @@ input:not([type=checkbox]):not([type=color]):not([type=file]),select,textarea{di
     <label>Estilo de la portada del post<select id="estilo"><option value="foto">Foto grande</option><option value="promo">Promo con cinta (3 fotos)</option><option value="collage">Collage de 4 fotos</option></select></label>
     <label>Tallas en las imágenes<select id="tallasModo"><option value="mostrar">Mostrar las tallas</option><option value="todas">Decir "Todas las tallas"</option><option value="ocultar">No poner tallas</option></select></label>
   </div>
-  <div class="g2">
-    <label>Estilo de la portada de historia<select id="estiloH"><option value="poster">Póster (foto con corte)</option><option value="mosaico">Mosaico de prendas</option><option value="cartas">Cartas con "NEW DROP" de fondo</option><option value="link">Con espacio para link (una sola historia, ej. mujer)</option><option value="foto">Clásica</option></select></label>
+  <div class="g3">
+    <label>Estilo de la portada de historia<select id="estiloH"><option value="poster">Póster (foto con corte)</option><option value="mosaico">Mosaico de prendas</option><option value="cartas">Cartas con "NEW DROP" de fondo</option><option value="foto">Clásica</option></select></label>
     <label>Logo de la marca en la portada<select id="logoMarca"><option value="">Sí, si lo tenemos</option><option value="no">No, escribir el nombre</option></select></label>
+    <label>Espacio para el link de Instagram<select id="conLink"><option value="">No</option><option value="si">Sí (para poner el sticker de enlace)</option></select></label>
   </div>
   <label>Etiqueta de la portada <span style="opacity:.7">(solo la portada; vacío = la misma etiqueta de las historias)</span><input id="estadoPortada" list="estadosPortada" placeholder="NUEVA COLECCIÓN" autocapitalize="characters"><datalist id="estadosPortada"><option>NUEVA COLECCIÓN</option><option>NEW DROP</option><option>RESTOCK</option><option>PREVENTA</option><option>REBAJAS</option></datalist></label>
   <div class="g3">
@@ -200,7 +201,7 @@ function anticipo(precio){ if(!P) return Math.round(precio*0.3/50)*50; try{ retu
 function pintarMult(){ const m=multDrop(), tc=(()=>{ try{ return P.cargar().tc; }catch(e){ return 18; } })();
   const mar=[...new Set(DB.prendas.map(p=>p.marca).filter(Boolean))]; const txt=mar.map(n=>{ let k=m; if(!k){ try{ k=P.calcular(1,n).mult; }catch(e){} } return `${n} ×${(k||0).toFixed(2)}`; }).join(' · ');
   $('#multInfo').textContent=`Cotización: USD × ${m?m.toFixed(2)+' (el que pusiste)':'multiplicador de la marca'} × dólar $${tc}${txt?' — '+txt:''}. Si cambias el % o el multiplicador, dale "Recalcular precios".`; }
-['t1','t2','estado','fecha','colab','resumen','promo','urgencia','cinta','estilo','pct','mult','tallasModo','estiloH','logoMarca','entrega','envio','cta','estadoPortada'].forEach(k=>{ const el=$('#'+k); el.value=DB.drop[k]||(k==='tallasModo'?'mostrar':k==='estiloH'?'poster':''); el.oninput=el.onchange=()=>{ DB.drop[k]=el.value; guardar(); }; });
+['t1','t2','estado','fecha','colab','resumen','promo','urgencia','cinta','estilo','pct','mult','tallasModo','estiloH','logoMarca','entrega','envio','cta','estadoPortada','conLink'].forEach(k=>{ const el=$('#'+k); el.value=DB.drop[k]||(k==='tallasModo'?'mostrar':k==='estiloH'?'poster':''); el.oninput=el.onchange=()=>{ DB.drop[k]=el.value; guardar(); }; });
 
 /* ---------- fotos de portada / promo: se escogen de las prendas o se suben (las subidas se guardan achicadas) ---------- */
 if(!Array.isArray(DB.drop.subidas)) DB.drop.subidas=DB.drop.portadaData?[DB.drop.portadaData]:[];
@@ -265,7 +266,7 @@ function tallasTodas(ts){ let l=[...new Set((ts||[]).map(t=>corta(t.t||t)).filte
   l.sort((a,b)=>{ const i=ORDEN_T.indexOf(a), j=ORDEN_T.indexOf(b); return (i<0?99:i)-(j<0?99:j); }); return l.map(t=>({t,on:true})); }
 window.recibirLote=function(items,info){ info=info||{}; const marca=info.marca||''; let n=0;
   const fresca=leerDB(); fresca.drop.subidas=fresca.drop.subidas||[]; fresca.drop.sel=fresca.drop.sel||[]; fresca.cierre=fresca.cierre||{}; DB=fresca; // siempre con tu configuración guardada más nueva
-  ['t1','t2','estado','fecha','colab','resumen','promo','urgencia','cinta','estilo','pct','mult','tallasModo','estiloH','logoMarca','entrega','envio','cta','estadoPortada'].forEach(k=>{ const el=$('#'+k); if(el) el.value=DB.drop[k]||(k==='estilo'?'foto':k==='tallasModo'?'mostrar':k==='estiloH'?'poster':''); });
+  ['t1','t2','estado','fecha','colab','resumen','promo','urgencia','cinta','estilo','pct','mult','tallasModo','estiloH','logoMarca','entrega','envio','cta','estadoPortada','conLink'].forEach(k=>{ const el=$('#'+k); if(el) el.value=DB.drop[k]||(k==='estilo'?'foto':k==='tallasModo'?'mostrar':k==='estiloH'?'poster':''); });
   ['kicker','titulo','p1','d1','p2','d2','p3','d3','p4','d4','p5','d5','caja','caja2'].forEach(k=>{ const el=$('#c_'+k); if(el) el.value=DB.cierre[k]||''; });
   pintarColores();
   DB.prendas=[]; // cada envío de la extensión es un lote nuevo (como antes en Historias)
@@ -419,50 +420,47 @@ function dibujaLogoMarca(x,img,X,Y,maxW,maxH,align){ const s=Math.min(maxW/img.w
 async function titulosPortada(x,L,yb,maxW){ const t1=(DB.drop.t1||'').toUpperCase().trim(), t2=(DB.drop.t2||'NEW DROP').toUpperCase().trim(); const lm=await logoMarca();
   x.fillStyle=C().texto; if(lm) dibujaLogoMarca(x,lm,L,yb,maxW*0.88,140); else { fitFont(x,t1,'#px Anton',190,maxW); x.fillText(t1,L,yb); }
   const y2=yb+125; fitFont(x,t2,'#px Anton',110,maxW); x.lineWidth=4; x.strokeStyle=C().texto; x.strokeText(t2,L,y2); corte(x,L,y2+24,170,12,C().acento); return y2+36; }
-// A · Póster: foto grande con corte en diagonal
-async function hpPoster(c){ const x=c.getContext('2d'),W=1080,H=1920; x.fillStyle=C().bg; x.fillRect(0,0,W,H);
-  // foto más grande (hasta 1300): el bloque de abajo ya no lleva "desde $"
-  const f=await cargarImg(fotoPortada()).catch(()=>null); cover(x,f,0,150,W,1150,encuadre());
-  x.fillStyle=C().bg; x.beginPath(); x.moveTo(0,1300); x.lineTo(W,1200); x.lineTo(W,H); x.lineTo(0,H); x.closePath(); x.fill();
-  x.strokeStyle=C().acento; x.lineWidth=10; x.beginPath(); x.moveTo(0,1300); x.lineTo(W,1200); x.stroke();
-  barraArriba(x,W,150); const L=64; let y=await titulosPortada(x,L,1462,W-2*L);
-  if(DB.drop.resumen){ x.fillStyle=C().suave; x.font='600 28px Inter'; x.fillText(DB.drop.resumen,L,y+44); }
-  datosPortada(x,L,1690,W-2*L,130); pieVenta(x,L,W-L,1876); }
+// ¿la portada lleva recuadro para el sticker de enlace de Instagram? (opción del drop)
+const conLink=()=>DB.drop.conLink==='si';
+// recuadro para el link (blanco, punteado) con su texto arriba
+function cajaLink(x,L,by,bw,bh){ x.fillStyle=C().texto; x.font='800 30px Inter'; x.textAlign='center'; sp(x,3);
+  x.fillText((DB.drop.linkTexto||'TOCA EL LINK PARA VER TODA LA COLECCIÓN').toUpperCase()+' ↓',L+bw/2+2,by-26); sp(x,0);
+  x.setLineDash([22,14]); x.strokeStyle=C().texto; x.lineWidth=5; rr(x,L,by,bw,bh,28); x.stroke(); x.setLineDash([]); x.textAlign='left'; }
+// pie con link: un renglón centrado, sin "desliza" (es una sola historia)
+function pieLink(x,W,y){ x.fillStyle=C().texto; x.font='800 32px Inter'; x.textAlign='center'; x.fillText((DB.drop.cta||'ESCOGE EN EL LINK Y MÁNDANOS DM').toUpperCase(),W/2,y); x.textAlign='left'; }
+function resumenPortada(x,L,y){ if(DB.drop.resumen){ x.fillStyle=C().suave; x.font='600 28px Inter'; x.fillText(DB.drop.resumen,L,y+44); } }
+// parte de abajo: con link (recuadro + datos + pie centrado) o normal (datos + "manda DM · desliza")
+function abajoPortada(x,W,L){ if(conLink()){ cajaLink(x,L,1520,W-2*L,140); datosPortada(x,L,1695,W-2*L,120); pieLink(x,W,1872); } else { datosPortada(x,L,1690,W-2*L,130); pieVenta(x,L,W-L,1876); } }
+// A · Póster: foto grande con corte en diagonal (con link, la foto es un poco más chica)
+async function hpPoster(c){ const x=c.getContext('2d'),W=1080,H=1920,LK=conLink(); x.fillStyle=C().bg; x.fillRect(0,0,W,H);
+  const yl=LK?1060:1300, yr=LK?960:1200;
+  const f=await cargarImg(fotoPortada()).catch(()=>null); cover(x,f,0,150,W,yl-150,encuadre());
+  x.fillStyle=C().bg; x.beginPath(); x.moveTo(0,yl); x.lineTo(W,yr); x.lineTo(W,H); x.lineTo(0,H); x.closePath(); x.fill();
+  x.strokeStyle=C().acento; x.lineWidth=10; x.beginPath(); x.moveTo(0,yl); x.lineTo(W,yr); x.stroke();
+  barraArriba(x,W,150); const L=64; resumenPortada(x,L,await titulosPortada(x,L,LK?1232:1462,W-2*L)); abajoPortada(x,W,L); }
 // B · Mosaico: las prendas del drop en cuadrícula
-async function hpMosaico(c){ const x=c.getContext('2d'),W=1080,H=1920; x.fillStyle=C().bg; x.fillRect(0,0,W,H);
+async function hpMosaico(c){ const x=c.getContext('2d'),W=1080,H=1920,LK=conLink(); x.fillStyle=C().bg; x.fillRect(0,0,W,H);
   let us=(DB.drop.sel||[]).filter(Boolean); if(us.length<4) us=DB.prendas.map(p=>p.fotos[0]).filter(Boolean); const n=us.length>=9?9:us.length>=6?6:4;
-  const fs=await Promise.all(us.slice(0,n).map(u=>cargarImg(u).catch(()=>null))); const cols=n===4?2:3, rows=n/cols, g=6, top=150, gh=970, cw=(W-(cols-1)*g)/cols, ch=(gh-(rows-1)*g)/rows;
+  const fs=await Promise.all(us.slice(0,n).map(u=>cargarImg(u).catch(()=>null))); const cols=n===4?2:3, rows=n/cols, g=6, top=150, gh=LK?880:970, cw=(W-(cols-1)*g)/cols, ch=(gh-(rows-1)*g)/rows;
   for(let i=0;i<n;i++) cover(x,fs[i]||null,(i%cols)*(cw+g),top+Math.floor(i/cols)*(ch+g),cw,ch,0.2);
   x.fillStyle=C().texto; x.fillRect(0,top+gh,W,6); barraArriba(x,W,150);
   const cnt=DB.prendas.length; if(cnt){ const t=cnt+(cnt===1?' PRENDA NUEVA':' PRENDAS NUEVAS'); pill(x,t,W-56,top+gh-84,64,C().bg,C().texto,26,'right'); }
-  const L=64; let y=await titulosPortada(x,L,1290,W-2*L); if(DB.drop.resumen){ x.fillStyle=C().suave; x.font='600 28px Inter'; x.fillText(DB.drop.resumen,L,y+44); }
-  datosPortada(x,L,1530,W-2*L,170); pieVenta(x,L,W-L,1840); }
+  const L=64; if(LK){ resumenPortada(x,L,await titulosPortada(x,L,1232,W-2*L)); abajoPortada(x,W,L); return; }
+  resumenPortada(x,L,await titulosPortada(x,L,1290,W-2*L)); datosPortada(x,L,1530,W-2*L,170); pieVenta(x,L,W-L,1840); }
 // C · Cartas: "NEW DROP" gigante de fondo y 3 fotos como cartas inclinadas
-async function hpCartas(c){ const x=c.getContext('2d'),W=1080,H=1920; x.fillStyle=C().bg; x.fillRect(0,0,W,H);
+async function hpCartas(c){ const x=c.getContext('2d'),W=1080,H=1920,LK=conLink(); x.fillStyle=C().bg; x.fillRect(0,0,W,H);
   const t2=(DB.drop.t2||'NEW DROP').toUpperCase().trim().split(/\s+/); x.lineWidth=3; x.strokeStyle=rgba(C().texto,.22);
   t2.slice(0,3).forEach((w,i)=>{ fitFont(x,w,'#px Anton',430,W-40); x.strokeText(w,20,520+i*400); });
   let us=(DB.drop.sel||[]).filter(Boolean); if(us.length<3) us=DB.prendas.map(p=>p.fotos[0]).filter(Boolean); const fs=await Promise.all(us.slice(0,3).map(u=>cargarImg(u).catch(()=>null)));
-  const pos=[[-7,250,760],[6,830,760],[-1,540,700]]; // ángulo, centro x, centro y (la de en medio va encima)
+  const dy=LK?-110:0, pos=[[-7,250,760+dy],[6,830,760+dy],[-1,540,700+dy]]; // ángulo, centro x, centro y (la de en medio va encima)
   pos.forEach(([a,cx,cy],i)=>{ const f=fs[i%Math.max(1,fs.length)]||null, w=440,h=600; x.save(); x.translate(cx,cy); x.rotate(a*Math.PI/180);
     x.fillStyle=C().texto; rr(x,-w/2-10,-h/2-10,w+20,h+20,26); x.fill(); x.save(); rr(x,-w/2,-h/2,w,h,18); x.clip(); cover(x,f,-w/2,-h/2,w,h,0.2); x.restore(); x.restore(); });
-  barraArriba(x,W,150); const L=64; x.fillStyle=C().texto; const t1=(DB.drop.t1||'').toUpperCase().trim(), lm=await logoMarca(); if(lm) dibujaLogoMarca(x,lm,W/2,1320,W-2*L-80,190,'center'); else { fitFont(x,t1,'#px Anton',230,W-2*L); x.textAlign='center'; x.fillText(t1,W/2,1330); } x.textAlign='center';
-  const t2s=t2.join(' '); x.font='800 40px Inter'; sp(x,14); x.fillStyle=C().acento; x.fillText(t2s,W/2+7,1400); sp(x,0); x.textAlign='left';
-  if(DB.drop.resumen){ x.fillStyle=C().suave; x.font='600 30px Inter'; x.textAlign='center'; x.fillText(DB.drop.resumen,W/2,1460); x.textAlign='left'; }
-  datosPortada(x,L,1530,W-2*L,170); pieVenta(x,L,W-L,1840); }
-// D · Con espacio para link: una sola historia para toda una colección (ej. mujer); deja un recuadro para el sticker de enlace de Instagram
-async function hpLink(c){ const x=c.getContext('2d'),W=1080,H=1920; x.fillStyle=C().bg; x.fillRect(0,0,W,H);
-  let us=(DB.drop.sel||[]).filter(Boolean); if(us.length<3) us=DB.prendas.map(p=>p.fotos[0]).filter(Boolean);
-  const n=Math.min(3,Math.max(1,us.length)), fs=await Promise.all(us.slice(0,n).map(u=>cargarImg(u).catch(()=>null))), g=6, top=150, fh=840, cw=(W-(n-1)*g)/n;
-  for(let i=0;i<n;i++) cover(x,fs[i]||null,i*(cw+g),top,cw,fh,0.15);
-  x.fillStyle=C().acento; x.fillRect(0,top+fh,W,10); barraArriba(x,W,150);
-  const L=64; let y=await titulosPortada(x,L,1160,W-2*L);
-  // recuadro para el link: el sticker de Instagram se pone adentro
-  const by=1412, bh=180, bw=W-2*L; x.fillStyle=C().texto; x.font='800 30px Inter'; x.textAlign='center'; sp(x,3);
-  x.fillText((DB.drop.linkTexto||'TOCA EL LINK PARA VER TODA LA COLECCIÓN').toUpperCase()+' ↓',W/2+2,by-26); sp(x,0);
-  x.setLineDash([22,14]); x.strokeStyle=C().caja||C().texto; x.lineWidth=5; rr(x,L,by,bw,bh,28); x.stroke(); x.setLineDash([]); x.textAlign='left';
-  datosPortada(x,L,1625,W-2*L,130);
-  x.fillStyle=C().texto; x.font='800 32px Inter'; x.textAlign='center'; x.fillText((DB.drop.cta||'ESCOGE EN EL LINK Y MÁNDANOS DM').toUpperCase(),W/2,1840); x.textAlign='left'; }
-async function historiaPortada(c,estilo){ await Promise.all(['900 26px Inter','800 30px Inter','700 24px Inter','600 28px Inter','80px Anton'].map(f=>document.fonts.load(f).catch(()=>0))); const e=estilo||DB.drop.estiloH||'poster'; if(e==='poster') return hpPoster(c); if(e==='mosaico') return hpMosaico(c); if(e==='cartas') return hpCartas(c); if(e==='link') return hpLink(c); return historiaPortadaClasica(c); }
+  barraArriba(x,W,150); const L=64; x.fillStyle=C().texto; const t1=(DB.drop.t1||'').toUpperCase().trim(), lm=await logoMarca(), yl=LK?1215:1320;
+  if(lm) dibujaLogoMarca(x,lm,W/2,yl,W-2*L-80,LK?150:190,'center'); else { fitFont(x,t1,'#px Anton',LK?190:230,W-2*L); x.textAlign='center'; x.fillText(t1,W/2,yl+10); } x.textAlign='center';
+  const t2s=t2.join(' '); x.font='800 40px Inter'; sp(x,14); x.fillStyle=C().acento; x.fillText(t2s,W/2+7,LK?1290:1400); sp(x,0); x.textAlign='left';
+  if(DB.drop.resumen){ x.fillStyle=C().suave; x.font='600 30px Inter'; x.textAlign='center'; x.fillText(DB.drop.resumen,W/2,LK?1345:1460); x.textAlign='left'; }
+  if(LK){ abajoPortada(x,W,L); return; } datosPortada(x,L,1530,W-2*L,170); pieVenta(x,L,W-L,1840); }
+async function historiaPortada(c,estilo){ await Promise.all(['900 26px Inter','800 30px Inter','700 24px Inter','600 28px Inter','80px Anton'].map(f=>document.fonts.load(f).catch(()=>0))); let e=estilo||DB.drop.estiloH||'poster'; if(e==='link') e='poster'; if(e==='poster') return hpPoster(c); if(e==='mosaico') return hpMosaico(c); if(e==='cartas') return hpCartas(c); return historiaPortadaClasica(c); }
 async function historiaPortadaClasica(c){ const x=c.getContext('2d'),W=1080; x.fillStyle=C().bg; x.fillRect(0,0,W,1920); const f=await cargarImg(fotoPortada()).catch(()=>null);
   // sin difuminado: barra arriba con logo, foto limpia, bloque sólido abajo
   cover(x,f,0,190,W,1000,encuadre()); logo(x,(W-280)/2,(190-280*LOGO.height/LOGO.width)/2,280); x.fillStyle=C().texto; x.fillRect(0,1190,W,4);
@@ -550,7 +548,7 @@ $('#generar').onclick=async()=>{
     if(T('pc')) tareas.push([`post-${totalCarrusel()}-como-apartar`,1080,1350,c=>postCierre(c)]);
     if(T('pr')) tareas.push(['post-promo',1080,1350,c=>postPromo(c)]);
     // portada de historia: salen las 3 nuevas (la que escogiste primero) para que escojas; "Clásica" sale sola
-    if(T('hp')){ const e=DB.drop.estiloH||'poster'; const est=e==='foto'?['foto']:e==='link'?['link']:[e,...['poster','mosaico','cartas'].filter(s=>s!==e)];
+    if(T('hp')){ const e=DB.drop.estiloH||'poster'; const est=e==='foto'?['foto']:[e,...['poster','mosaico','cartas'].filter(s=>s!==e)];
       est.forEach(s=>tareas.push([est.length>1?`historia-1-portada-${s}`:'historia-1-portada',1080,1920,c=>historiaPortada(c,s)])); }
     if(T('hl')) DB.prendas.forEach((p,i)=>tareas.push([`historia-${i+2}-${slug(p.nombre).slice(0,40).replace(/-$/,'')}`,1080,1920,c=>historiaProducto(c,p)]));
     if(T('hc')) tareas.push(['historia-ultima-como-apartar',1080,1920,c=>historiaCierre(c)]);
