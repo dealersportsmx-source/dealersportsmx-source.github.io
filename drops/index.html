@@ -183,6 +183,48 @@ const precioMin=p=>Math.min(...(p.variants||[]).map(v=>Number(v.price)||0));
 const anteMax=p=>Math.max(0,...(p.variants||[]).map(v=>Number(v.compare_at_price)||0));
 function nombreVar(p,v){ return (p.options||[]).map((o,i)=>v['option'+(i+1)]).filter(x=>x&&x!=='Default Title').join(' / '); }
 
+/* ---------- drops que ya salieron y próximos drops (dic 2026) ----------
+   Una colección vigilada se quita sola 2 días después de su fecha: la que trae su nombre o el de sus prendas
+   ("Dec 11th", "27 nov", "Black Friday", "Cyber Monday"). Las que no traen fecha se quedan hasta que tú las quites.
+   Al entrar a una marca se buscan sus próximos drops: colecciones con prendas que todavía no salen. */
+const MESES={jan:0,ene:0,feb:1,mar:2,apr:3,abr:3,may:4,jun:5,jul:6,aug:7,ago:7,sep:8,oct:9,nov:10,dec:11,dic:11};
+function fechaDeTexto(t){ const s=String(t||'').toLowerCase().replace(/-/g,' '), hoy=new Date();
+  const anio=(mo,d)=>{ let f=new Date(hoy.getFullYear(),mo,d); if(f-hoy>200*864e5) f=new Date(hoy.getFullYear()-1,mo,d); else if(hoy-f>200*864e5) f=new Date(hoy.getFullYear()+1,mo,d); return f; };
+  let m=s.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(st|nd|rd|th)?\b/); if(m&&+m[2]<=31) return anio(MESES[m[1]],+m[2]);
+  m=s.match(/\b(\d{1,2})(st|nd|rd|th)?\s+(de\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|ene|abr|ago|dic)[a-z]*\b/); if(m&&+m[1]<=31) return anio(MESES[m[4]],+m[1]);
+  const jueves=y=>{ const d=new Date(y,10,1); return new Date(y,10,1+(4-d.getDay()+7)%7+21); }; // Thanksgiving: 4º jueves de noviembre
+  if(/black\s*friday/.test(s)){ const f=jueves(hoy.getFullYear()); f.setDate(f.getDate()+1); return f; }
+  if(/cyber\s*(monday|week)/.test(s)){ const f=jueves(hoy.getFullYear()); f.setDate(f.getDate()+(/week/.test(s)?7:4)); return f; }
+  return null; }
+const yaSalio=f=>!!f&&Date.now()>f.getTime()+2*864e5; // 2 días después de la fecha
+const fechaCorta=f=>f?f.getDate()+' '+['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][f.getMonth()]:'';
+const COLS_CACHE=new Map(); // marca -> promesa con sus colecciones (una vez por visita)
+const coleccionesDe=m=>{ if(!COLS_CACHE.has(m.id)) COLS_CACHE.set(m.id,colecciones(m).catch(e=>{ COLS_CACHE.delete(m.id); throw e; })); return COLS_CACHE.get(m.id); };
+// la fecha más repetida en los nombres de las prendas (YoungLA: "… - Dec 11th")
+function fechaDePrendas(ps){ const n=new Map(); (ps||[]).forEach(p=>{ const f=fechaDeTexto(p.title); if(f){ const k=f.getTime(); n.set(k,(n.get(k)||0)+1); } }); let best=null,max=0; n.forEach((c,k)=>{ if(c>max){ max=c; best=k; } }); return best?new Date(best):null; }
+async function fechaColeccion(m,h,cs){ const c=(cs||[]).find(x=>x.handle===h); const f=fechaDeTexto((c?c.title:'')+' '+h); if(f) return f;
+  try{ const j=await getJSON(`${m.dom}/collections/${encodeURIComponent(h)}/products.json?limit=60`); return fechaDePrendas(j.products); }catch(e){ return null; } }
+const YA_REVISADA=new Set();
+// quita de las vigiladas las que ya salieron hace más de 2 días; regresa sus nombres
+async function quitarVencidas(m){
+  if(m.archivo||!m.cols.length||YA_REVISADA.has(m.id)) return []; YA_REVISADA.add(m.id);
+  let cs=[]; try{ cs=await coleccionesDe(m); }catch(e){}
+  const quitar=[]; for(const h of m.cols){ if(yaSalio(await fechaColeccion(m,h,cs))) quitar.push(h); }
+  if(!quitar.length) return [];
+  m.cols=m.cols.filter(h=>!quitar.includes(h)); guardar();
+  return quitar.map(h=>{ const c=cs.find(x=>x.handle===h); return c?c.title:h.replace(/-/g,' '); }); }
+// próximos drops: colecciones que no vigilas, con prendas que todavía no salen (o con fecha que aún no llega)
+async function proximosDrops(m){
+  const cs=await coleccionesDe(m), hoy=Date.now();
+  const cand=cs.filter(c=>(c.products_count==null||c.products_count>0)&&!m.cols.includes(c.handle)&&!/hidden|paid|test/i.test(c.handle)&&!yaSalio(fechaDeTexto(c.title+' '+c.handle)))
+    .filter(c=>/early|drop|launch|preview|coming|soon|pre\s*order|preventa|release|new|restock|black|cyber|holiday|christmas|collab|\bx\b/i.test(c.title+' '+c.handle.replace(/-/g,' ')))
+    .sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at))).slice(0,10);
+  const out=[];
+  for(const c of cand){ try{ const ps=(await getJSON(`${m.dom}/collections/${encodeURIComponent(c.handle)}/products.json?limit=60`)).products||[]; if(!ps.length) continue;
+    const f=fechaDeTexto(c.title)||fechaDePrendas(ps), noSalen=ps.filter(p=>!disponible(p)).length;
+    if((f&&f.getTime()+864e5>hoy)||(!f&&noSalen>=Math.max(1,ps.length*0.7))) out.push({h:c.handle,t:c.title,n:ps.length,f}); }catch(e){} }
+  return out.sort((a,b)=>(a.f?a.f.getTime():9e15)-(b.f?b.f.getTime():9e15)); }
+
 /* ---------- vistas ---------- */
 function ruta(){ return (location.hash||'#/').slice(1).split('/').filter(Boolean); }
 window.addEventListener('hashchange',pintar);
@@ -221,6 +263,8 @@ function vistaInicio(){
 let FILTRO={q:'',solo:false};
 async function vistaMarca(m,fuente){
   navOn('marcas');
+  const quitadas=await quitarVencidas(m); // las que ya salieron (2 días después de su fecha) se quitan solas
+  if(quitadas.length){ toast('Quité '+quitadas.join(', ')+': ya salió'); if(fuente&&!m.cols.includes(fuente)) fuente=null; }
   if(fuente==null) fuente=m.cols[0]||'';
   const tabs=m.archivo?[['','Lanzamientos']]:[...m.cols.map(h=>[h,h.replace(/-/g,' ')]),['','Todo lo nuevo']];
   $('#app').innerHTML=`<button class="back" onclick="location.hash='#/'">‹ Marcas</button>
@@ -229,6 +273,7 @@ async function vistaMarca(m,fuente){
   <div class="row" style="margin-bottom:6px"><label style="flex:1;margin:0">Código de descuento <span style="opacity:.7">(se pone solo al lanzar)</span>
     <input id="codigo" value="${esc(m.codigo||'')}" placeholder="Ej. BLACKFRIDAY" autocomplete="off" autocapitalize="characters"></label></div>
   <div class="chips" id="tabs">${tabs.map(([h,t])=>`<button class="chip ${h===fuente?'on':''}" data-f="${esc(h)}">${esc(t)}</button>`).join('')}</div>
+  <div id="proximos"></div>
   <div class="bar"><input id="q" placeholder="Buscar por nombre o número de modelo" value="${esc(FILTRO.q)}">
     <label class="chk"><input type="checkbox" id="solo" ${FILTRO.solo?'checked':''}> Solo disponibles</label>
     <button class="btn ghost sm" id="recargar">Actualizar</button></div>
@@ -253,6 +298,12 @@ async function vistaMarca(m,fuente){
   $('#solo').onchange=e=>{ FILTRO.solo=e.target.checked; dibujar(ps); };
   $('#recargar').onclick=()=>{ $('#prods').innerHTML='<p class="empty">Cargando…</p>'; cargarPs(true); };
   cargarPs(false);
+  // próximos drops de esta marca que todavía no vigilas: con un toque se agregan
+  if(!m.archivo) proximosDrops(m).then(ls=>{ const el=$('#proximos'); if(!el||!ls.length) return;
+    el.innerHTML=`<div class="card" style="margin:8px 0 12px"><b>Próximos drops</b><p class="note" style="margin:2px 0 8px">Colecciones con prendas que todavía no salen. Toca <b>Vigilar</b> para agregarla.</p>
+      ${ls.map(x=>`<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><span class="sp">${esc(x.t)} <small style="color:var(--muted)">· ${x.n} ${x.n===1?'prenda':'prendas'}${x.f?' · sale '+fechaCorta(x.f):''}</small></span><button class="btn sm" data-vig="${esc(x.h)}">Vigilar</button></div>`).join('')}</div>`;
+    el.querySelectorAll('[data-vig]').forEach(b=>b.onclick=()=>{ const h=b.dataset.vig; if(!m.cols.includes(h)) m.cols.unshift(h); guardar(); toast('Ya vigilas '+b.closest('.row').querySelector('.sp').firstChild.textContent.trim()); location.hash='#/m/'+m.id+'/'+encodeURIComponent(h); });
+  }).catch(()=>{});
 }
 
 async function elegirColecciones(m){
@@ -470,6 +521,8 @@ document.addEventListener('visibilitychange',async()=>{ if(document.visibilitySt
 
 if(DB.monitor.on){ DB.monitor.on=false; } // al abrir la app el monitor empieza apagado: préndelo tú (así el sonido funciona)
 pintar();
+// al abrir la app: se quitan solas las colecciones vigiladas que ya salieron (2 días después de su fecha)
+(async()=>{ const q=[]; for(const m of DB.marcas){ try{ const t=await quitarVencidas(m); if(t.length) q.push(m.nombre+" ("+t.length+(t.length===1?" colección":" colecciones")+")"); }catch(e){} } if(q.length){ toast("Quité lo que ya salió: "+q.join(", ")); if(!ruta().length) pintar(); } })();
 if('serviceWorker' in navigator){ window.addEventListener('load',()=>{ navigator.serviceWorker.register('/sw.js').catch(()=>{}); }); }
 </script>
 </body>
