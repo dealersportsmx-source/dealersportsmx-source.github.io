@@ -62,18 +62,18 @@ input:not([type=checkbox]):not([type=color]):not([type=file]),select,textarea{di
 <h1>Diseños</h1>
 <p class="sub">Portadas, carruseles e historias con tu marca. Llena el drop, agrega prendas y toca <b>Generar</b>.</p>
 
-<h2>1. El drop</h2>
+<h2>1. El drop <span class="note" style="font-weight:500">(sale en todo: post e historias)</span></h2>
 <div class="card">
   <div class="g2">
-    <label>Título grande<input id="t1" placeholder="REGRESAN"></label>
+    <label>Título grande <span style="opacity:.7">(la marca; si tenemos su logo, sale el logo)</span><input id="t1" placeholder="GYMSHARK"></label>
     <label>Segunda línea (contorno)<input id="t2" placeholder="LOS CARGOS DE DAVID LAID"></label>
   </div>
   <div class="g3">
-    <label>Etiqueta <span style="opacity:.7">(escoge o escribe)</span><input id="estado" list="estados" placeholder="PREVENTA" autocapitalize="characters"><datalist id="estados"><option>PREVENTA</option><option>REBAJA</option><option>PREVENTA · REBAJA</option><option>ENTREGA INMEDIATA</option><option>RESTOCK</option><option>NUEVO</option></datalist></label>
+    <label>Etiqueta de las historias <span style="opacity:.7">(escoge o escribe)</span><input id="estado" list="estados" placeholder="PREVENTA" autocapitalize="characters"><datalist id="estados"><option>PREVENTA</option><option>REBAJA</option><option>PREVENTA · REBAJA</option><option>ENTREGA INMEDIATA</option><option>RESTOCK</option><option>NUEVO</option><option>EDICIÓN LIMITADA</option></datalist></label>
     <label>Fecha o aviso<input id="fecha" placeholder="SALEN EL 27 NOV"></label>
     <label>Marca / colab<input id="colab" placeholder="GYMSHARK × DAVID LAID"></label>
   </div>
-  <label>Resumen (abajo de la portada)<input id="resumen" placeholder="Cargo y Straight Leg · Black y Strong Brown"></label>
+  <label>Resumen (abajo de las portadas)<input id="resumen" placeholder="Cargo y Straight Leg · Black y Strong Brown"></label>
   <div class="g3">
     <label>Descuento de la tienda (%) <span style="opacity:.7">(ej. 50: así dice -50%)</span><input id="pct" inputmode="numeric" placeholder="Sin descuento"></label>
     <label>Multiplicador <span style="opacity:.7">(vacío = el de la marca)</span><input id="mult" inputmode="decimal" placeholder="ej. 1.60"></label>
@@ -81,33 +81,46 @@ input:not([type=checkbox]):not([type=color]):not([type=file]),select,textarea{di
   </div>
   <p class="note" id="multInfo" style="margin-top:-4px"></p>
   <div class="g2">
-    <label>Descuento para la portada de promo<input id="promo" placeholder="HASTA -30%"></label>
-    <label>Cierra / urgencia (rojo)<input id="urgencia" placeholder="CIERRA DOMINGO"></label>
-  </div>
-  <label>Texto de la cinta roja (post promo) <span style="opacity:.7">(vacío = descuento · urgencia · envío gratis)</span><input id="cinta" placeholder="TODO AL -50% • SOLO 30 NOV • ENVÍO GRATIS +$3,000"></label>
-  <div class="g2">
-    <label>Estilo de la portada del post<select id="estilo"><option value="foto">Foto grande</option><option value="promo">Promo con cinta (3 fotos)</option><option value="collage">Collage de 4 fotos</option></select></label>
     <label>Tallas en las imágenes<select id="tallasModo"><option value="mostrar">Mostrar las tallas</option><option value="todas">Decir "Todas las tallas"</option><option value="ocultar">No poner tallas</option></select></label>
+    <label>Encuadre de las fotos<select id="encuadre"><option value="0.1">Arriba</option><option value="0.4">Centro</option><option value="0.85">Abajo</option></select></label>
   </div>
+  <div class="note"><b>Fotos de las portadas</b> (post e historias; toca para escoger, el número es el orden; la 1 es la foto grande). Salen las fotos de tus prendas y las que subas aquí.</div>
+  <div class="fotos" id="selFotos"></div>
+  <div class="row" style="margin-top:6px"><button class="btn sm" id="portadaSubir">+ Subir foto</button><span class="note">Para un <b>evento o anuncio</b> sin prendas: sube aquí tus fotos y en "Generar" deja solo las portadas.</span></div>
+</div>
+<input type="file" id="portadaFile" accept="image/*" multiple hidden>
+
+<h2>Portada de las historias</h2>
+<div class="card">
   <div class="g3">
-    <label>Estilo de la portada de historia<select id="estiloH"><option value="poster">Póster (foto con corte)</option><option value="mosaico">Mosaico de prendas</option><option value="cartas">Cartas con "NEW DROP" de fondo</option><option value="foto">Clásica</option></select></label>
-    <label>Logo de la marca en la portada<select id="logoMarca"><option value="">Sí, si lo tenemos</option><option value="no">No, escribir el nombre</option></select></label>
+    <label>Estilo<select id="estiloH"><option value="poster">Póster (foto con corte)</option><option value="mosaico">Mosaico de prendas</option><option value="cartas">Cartas con el título de fondo</option><option value="foto">Clásica</option></select></label>
+    <label>Logo de la marca<select id="logoMarca"><option value="">Sí, si lo tenemos</option><option value="no">No, escribir el nombre</option></select></label>
     <label>Espacio para el link de Instagram<select id="conLink"><option value="">No</option><option value="si">Sí (para poner el sticker de enlace)</option></select></label>
   </div>
-  <label>Etiqueta de la portada <span style="opacity:.7">(solo la portada; vacío = la misma etiqueta de las historias)</span><input id="estadoPortada" list="estadosPortada" placeholder="NUEVA COLECCIÓN" autocapitalize="characters"><datalist id="estadosPortada"><option>NUEVA COLECCIÓN</option><option>NEW DROP</option><option>RESTOCK</option><option>PREVENTA</option><option>REBAJAS</option></datalist></label>
+  <div class="g2">
+    <label>Etiqueta de la portada <span style="opacity:.7">(vacío = la de las historias)</span><input id="estadoPortada" list="estadosPortada" placeholder="NUEVA COLECCIÓN" autocapitalize="characters"><datalist id="estadosPortada"><option>NUEVA COLECCIÓN</option><option>NEW DROP</option><option>RESTOCK</option><option>PREVENTA</option><option>REBAJAS</option><option>EDICIÓN LIMITADA</option></datalist></label>
+    <label>Sello de pieza exclusiva <span style="opacity:.7">(vacío = no sale)</span><input id="sello" list="sellos" placeholder="EDICIÓN LIMITADA" autocapitalize="characters"><datalist id="sellos"><option>EDICIÓN LIMITADA</option><option>PIEZAS LIMITADAS</option><option>EXCLUSIVO</option><option>ÚLTIMAS PIEZAS</option><option>NO HABRÁ RESTOCK</option></datalist></label>
+  </div>
+  <div class="g2">
+    <label>Texto chico del sello<input id="selloSub" list="sellosSub" placeholder="POCAS PIEZAS EN EL MUNDO" autocapitalize="characters"><datalist id="sellosSub"><option>POCAS PIEZAS EN EL MUNDO</option><option>CUANDO SE ACABAN, SE ACABAN</option><option>SOLO POR ESTE DROP</option><option>NO HABRÁ RESTOCK</option></datalist></label>
+    <label>Sello también en cada historia de prenda<select id="selloPrendas"><option value="">No, solo en la portada</option><option value="si">Sí, junto a la etiqueta</option></select></label>
+  </div>
   <div class="g3">
     <label>Entrega estimada<input id="entrega" placeholder="10–15 DÍAS"></label>
     <label>Envío gratis desde<input id="envio" placeholder="+$3,000"></label>
     <label>Cómo apartar<input id="cta" placeholder="MANDA DM PARA APARTAR"></label>
   </div>
-  <div class="g2">
-    <label>Encuadre de las fotos<select id="encuadre"><option value="0.1">Arriba</option><option value="0.4">Centro</option><option value="0.85">Abajo</option></select></label>
-  </div>
-  <div class="note"><b>Fotos de portada y promo</b> (toca para escoger, el número es el orden; la 1 es la foto grande). Salen las fotos de tus prendas y las que subas aquí.</div>
-  <div class="fotos" id="selFotos"></div>
-  <div class="row" style="margin-top:6px"><button class="btn sm" id="portadaSubir">+ Subir foto</button><span class="note">Para un <b>evento o anuncio</b> sin prendas: sube aquí tus fotos y en "Generar" deja solo las portadas.</span></div>
 </div>
-<input type="file" id="portadaFile" accept="image/*" multiple hidden>
+
+<h2>Portada del post <span class="note" style="font-weight:500">(la cuadrada del feed)</span></h2>
+<div class="card">
+  <label>Estilo<select id="estilo"><option value="foto">Foto grande</option><option value="promo">Promo con cinta (3 fotos)</option><option value="collage">Collage de 4 fotos</option></select></label>
+  <div class="g2">
+    <label>Descuento para la portada de promo<input id="promo" placeholder="HASTA -30%"></label>
+    <label>Cierra / urgencia (rojo)<input id="urgencia" placeholder="CIERRA DOMINGO"></label>
+  </div>
+  <label>Texto de la cinta roja (post promo) <span style="opacity:.7">(vacío = descuento · urgencia · envío gratis)</span><input id="cinta" placeholder="TODO AL -50% • SOLO 30 NOV • ENVÍO GRATIS +$3,000"></label>
+</div>
 
 <h2>Así apartas <span class="note" style="font-weight:500">(la última lámina e historia)</span></h2>
 <div class="card">
@@ -201,7 +214,7 @@ function anticipo(precio){ if(!P) return Math.round(precio*0.3/50)*50; try{ retu
 function pintarMult(){ const m=multDrop(), tc=(()=>{ try{ return P.cargar().tc; }catch(e){ return 18; } })();
   const mar=[...new Set(DB.prendas.map(p=>p.marca).filter(Boolean))]; const txt=mar.map(n=>{ let k=m; if(!k){ try{ k=P.calcular(1,n).mult; }catch(e){} } return `${n} ×${(k||0).toFixed(2)}`; }).join(' · ');
   $('#multInfo').textContent=`Cotización: USD × ${m?m.toFixed(2)+' (el que pusiste)':'multiplicador de la marca'} × dólar $${tc}${txt?' — '+txt:''}. Si cambias el % o el multiplicador, dale "Recalcular precios".`; }
-['t1','t2','estado','fecha','colab','resumen','promo','urgencia','cinta','estilo','pct','mult','tallasModo','estiloH','logoMarca','entrega','envio','cta','estadoPortada','conLink'].forEach(k=>{ const el=$('#'+k); el.value=DB.drop[k]||(k==='tallasModo'?'mostrar':k==='estiloH'?'poster':''); el.oninput=el.onchange=()=>{ DB.drop[k]=el.value; guardar(); }; });
+['t1','t2','estado','fecha','colab','resumen','promo','urgencia','cinta','estilo','pct','mult','tallasModo','estiloH','logoMarca','entrega','envio','cta','estadoPortada','conLink','sello','selloSub','selloPrendas'].forEach(k=>{ const el=$('#'+k); el.value=DB.drop[k]||(k==='tallasModo'?'mostrar':k==='estiloH'?'poster':''); el.oninput=el.onchange=()=>{ DB.drop[k]=el.value; guardar(); }; });
 
 /* ---------- fotos de portada / promo: se escogen de las prendas o se suben (las subidas se guardan achicadas) ---------- */
 if(!Array.isArray(DB.drop.subidas)) DB.drop.subidas=DB.drop.portadaData?[DB.drop.portadaData]:[];
@@ -266,7 +279,7 @@ function tallasTodas(ts){ let l=[...new Set((ts||[]).map(t=>corta(t.t||t)).filte
   l.sort((a,b)=>{ const i=ORDEN_T.indexOf(a), j=ORDEN_T.indexOf(b); return (i<0?99:i)-(j<0?99:j); }); return l.map(t=>({t,on:true})); }
 window.recibirLote=function(items,info){ info=info||{}; const marca=info.marca||''; let n=0;
   const fresca=leerDB(); fresca.drop.subidas=fresca.drop.subidas||[]; fresca.drop.sel=fresca.drop.sel||[]; fresca.cierre=fresca.cierre||{}; DB=fresca; // siempre con tu configuración guardada más nueva
-  ['t1','t2','estado','fecha','colab','resumen','promo','urgencia','cinta','estilo','pct','mult','tallasModo','estiloH','logoMarca','entrega','envio','cta','estadoPortada','conLink'].forEach(k=>{ const el=$('#'+k); if(el) el.value=DB.drop[k]||(k==='estilo'?'foto':k==='tallasModo'?'mostrar':k==='estiloH'?'poster':''); });
+  ['t1','t2','estado','fecha','colab','resumen','promo','urgencia','cinta','estilo','pct','mult','tallasModo','estiloH','logoMarca','entrega','envio','cta','estadoPortada','conLink','sello','selloSub','selloPrendas'].forEach(k=>{ const el=$('#'+k); if(el) el.value=DB.drop[k]||(k==='estilo'?'foto':k==='tallasModo'?'mostrar':k==='estiloH'?'poster':''); });
   ['kicker','titulo','p1','d1','p2','d2','p3','d3','p4','d4','p5','d5','caja','caja2'].forEach(k=>{ const el=$('#c_'+k); if(el) el.value=DB.cierre[k]||''; });
   pintarColores();
   DB.prendas=[]; // cada envío de la extensión es un lote nuevo (como antes en Historias)
@@ -366,7 +379,8 @@ async function historiaProducto(c,p){ const x=c.getContext('2d'),W=1080,L=56,NF=
   else if(fotos.length===2){ cover(x,fotos[0],0,0,cw,FH,0.3); cover(x,fotos[1],cw+g,0,cw,FH,0.3); }
   else if(fotos.length===3){ cover(x,fotos[0],0,0,W,ch,0.3); cover(x,fotos[1],0,ch+g,cw,ch,0.3); cover(x,fotos[2],cw+g,ch+g,cw,ch,0.3); }
   else for(let i=0;i<4;i++) cover(x,fotos[i],(i%2)*(cw+g),Math.floor(i/2)*(ch+g),cw,ch,0.3);
-  const pw=pill(x,DB.drop.estado||'PREVENTA',48,52,60,C().etiqueta||C().texto,C().etiquetaTexto||C().bg,28); if(DB.drop.fecha) pill(x,DB.drop.fecha.toUpperCase(),48+pw+12,52,60,rgba(C().bg,.8),C().texto,26);
+  const pw=pill(x,DB.drop.estado||'PREVENTA',48,52,60,C().etiqueta||C().texto,C().etiquetaTexto||C().bg,28); let px2=48+pw+12; if(DB.drop.fecha) px2+=pill(x,DB.drop.fecha.toUpperCase(),px2,52,60,rgba(C().bg,.8),C().texto,26)+12;
+  if(DB.drop.selloPrendas==='si'&&DB.drop.sello){ const st=DB.drop.sello.toUpperCase(); x.font='900 26px Inter'; sp(x,4); const sw=x.measureText(st).width+54; sp(x,0); if(px2+sw<=1032) pill(x,st,px2,52,60,C().acento,'#fff',26); } // sello de exclusividad junto a la etiqueta, si cabe
   x.fillStyle=C().bg; x.fillRect(0,FH,W,1920-FH); x.fillStyle=C().texto; x.fillRect(0,FH,W,4);
   const LW=170; logo(x,W-L-LW,FH+30,LW); // logo arriba a la derecha, el nombre siempre va abajo de él
   x.fillStyle=C().suave; x.font='700 24px Inter'; sp(x,6); let col=(p.colab||'').toUpperCase(); while(col.length>1&&x.measureText(col).width>W-2*L-LW-30) col=col.slice(0,-1); x.fillText(col,L,FH+62); sp(x,0);
@@ -409,8 +423,13 @@ function datosPortada(x,X,Y,w,h){ const g=16;
 function pieVenta(x,L,R,y){ x.fillStyle=C().texto; x.font='800 32px Inter'; x.fillText((DB.drop.cta||'MANDA DM PARA APARTAR').toUpperCase(),L,y); desliza(x,R+5,y,28); }
 function barraArriba(x,W,h){ x.fillStyle=C().bg; x.fillRect(0,0,W,h); const lw=250; logo(x,56,(h-lw*LOGO.height/LOGO.width)/2,lw);
   pill(x,(DB.drop.estadoPortada||DB.drop.estado||'NEW DROP').toUpperCase(),W-56,(h-60)/2,60,C().etiqueta||C().texto,C().etiquetaTexto||C().bg,26,'right'); }
+// sello de pieza exclusiva (ej. "EDICIÓN LIMITADA · POCAS PIEZAS EN EL MUNDO"): rojo, borde blanco, inclinado
+function selloPortada(x,cx,cy,ang){ const t=(DB.drop.sello||'').toUpperCase().trim(); if(!t) return; const s2=(DB.drop.selloSub??'POCAS PIEZAS EN EL MUNDO').toUpperCase().trim();
+  x.save(); x.translate(cx,cy); x.rotate((ang||-8)*Math.PI/180); x.font='62px Anton'; const w1=x.measureText(t).width; x.font='800 20px Inter'; sp(x,4); const w2=s2?x.measureText(s2).width:0; sp(x,0);
+  const w=Math.max(w1,w2)+70, h=s2?150:110; x.fillStyle=C().acento; rr(x,-w/2,-h/2,w,h,14); x.fill(); x.strokeStyle='#fff'; x.lineWidth=4; rr(x,-w/2+10,-h/2+10,w-20,h-20,8); x.stroke();
+  x.fillStyle='#fff'; x.textAlign='center'; x.font='62px Anton'; x.fillText(t,0,s2?10:24); if(s2){ x.font='800 20px Inter'; sp(x,4); x.fillText(s2,2,48); sp(x,0); } x.textAlign='left'; x.restore(); }
 // logo de la marca del drop (los mismos de Historias); si no hay, se escribe el nombre con letras
-const LOGOS_MARCA={dfyne:'dfyne',gymshark:'gymshark',youngla:'youngla','young-la':'youngla','darc-sport':'darc-sport',darcsport:'darc-sport','darc':'darc-sport','controlled-insanity':'controlled-insanity','civil-regime':'civil-regime','breathe-divinity':'breathe-divinity',breathedivinity:'breathe-divinity'};
+const LOGOS_MARCA={dfyne:'dfyne',gymshark:'gymshark-tiburon',youngla:'youngla','young-la':'youngla','darc-sport':'darc-sport',darcsport:'darc-sport','darc':'darc-sport','controlled-insanity':'controlled-insanity','civil-regime':'civil-regime','breathe-divinity':'breathe-divinity',breathedivinity:'breathe-divinity'};
 const logoMarcaCache=new Map();
 function logoMarca(){ const t=slug(DB.drop.t1||''), k=LOGOS_MARCA[t]||LOGOS_MARCA[t.split('-')[0]]||Object.keys(LOGOS_MARCA).filter(n=>t.startsWith(n)).map(n=>LOGOS_MARCA[n])[0];
   if(!k||DB.drop.logoMarca==='no') return Promise.resolve(null); if(!logoMarcaCache.has(k)) logoMarcaCache.set(k,new Promise(ok=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=()=>ok(null); i.src='../historias/marcas/'+k+'.png'; })); return logoMarcaCache.get(k); }
@@ -418,7 +437,7 @@ function dibujaLogoMarca(x,img,X,Y,maxW,maxH,align){ const s=Math.min(maxW/img.w
   const o=t.getContext('2d'); o.drawImage(img,0,0,w,h); o.globalCompositeOperation='source-in'; o.fillStyle=C().texto; o.fillRect(0,0,w,h); const X0=align==='center'?X-w/2:X; x.drawImage(t,X0,Y-h); return h; }
 // títulos: marca enorme (su logo si lo tenemos) y "NEW DROP" en contorno
 async function titulosPortada(x,L,yb,maxW){ const t1=(DB.drop.t1||'').toUpperCase().trim(), t2=(DB.drop.t2||'NEW DROP').toUpperCase().trim(); const lm=await logoMarca();
-  x.fillStyle=C().texto; if(lm) dibujaLogoMarca(x,lm,L,yb,maxW*0.88,140); else { fitFont(x,t1,'#px Anton',190,maxW); x.fillText(t1,L,yb); }
+  x.fillStyle=C().texto; if(lm) dibujaLogoMarca(x,lm,L,yb,maxW*0.88,lm.width/lm.height<2.5?150:140); else { fitFont(x,t1,'#px Anton',190,maxW); x.fillText(t1,L,yb); }
   const y2=yb+125; fitFont(x,t2,'#px Anton',110,maxW); x.lineWidth=4; x.strokeStyle=C().texto; x.strokeText(t2,L,y2); corte(x,L,y2+24,170,12,C().acento); return y2+36; }
 // ¿la portada lleva recuadro para el sticker de enlace de Instagram? (opción del drop)
 const conLink=()=>DB.drop.conLink==='si';
@@ -437,14 +456,14 @@ async function hpPoster(c){ const x=c.getContext('2d'),W=1080,H=1920,LK=conLink(
   const f=await cargarImg(fotoPortada()).catch(()=>null); cover(x,f,0,150,W,yl-150,encuadre());
   x.fillStyle=C().bg; x.beginPath(); x.moveTo(0,yl); x.lineTo(W,yr); x.lineTo(W,H); x.lineTo(0,H); x.closePath(); x.fill();
   x.strokeStyle=C().acento; x.lineWidth=10; x.beginPath(); x.moveTo(0,yl); x.lineTo(W,yr); x.stroke();
-  barraArriba(x,W,150); const L=64; resumenPortada(x,L,await titulosPortada(x,L,LK?1232:1462,W-2*L)); abajoPortada(x,W,L); }
+  barraArriba(x,W,150); const L=64; resumenPortada(x,L,await titulosPortada(x,L,LK?1232:1462,W-2*L)); abajoPortada(x,W,L); selloPortada(x,W-250,yl-150,-8); }
 // B · Mosaico: las prendas del drop en cuadrícula
 async function hpMosaico(c){ const x=c.getContext('2d'),W=1080,H=1920,LK=conLink(); x.fillStyle=C().bg; x.fillRect(0,0,W,H);
   let us=(DB.drop.sel||[]).filter(Boolean); if(us.length<4) us=DB.prendas.map(p=>p.fotos[0]).filter(Boolean); const n=us.length>=9?9:us.length>=6?6:4;
   const fs=await Promise.all(us.slice(0,n).map(u=>cargarImg(u).catch(()=>null))); const cols=n===4?2:3, rows=n/cols, g=6, top=150, gh=LK?880:970, cw=(W-(cols-1)*g)/cols, ch=(gh-(rows-1)*g)/rows;
   for(let i=0;i<n;i++) cover(x,fs[i]||null,(i%cols)*(cw+g),top+Math.floor(i/cols)*(ch+g),cw,ch,0.2);
   x.fillStyle=C().texto; x.fillRect(0,top+gh,W,6); barraArriba(x,W,150);
-  const cnt=DB.prendas.length; if(cnt){ const t=cnt+(cnt===1?' PRENDA NUEVA':' PRENDAS NUEVAS'); pill(x,t,W-56,top+gh-84,64,C().bg,C().texto,26,'right'); }
+  const cnt=DB.prendas.length; if(cnt){ const t=cnt+(cnt===1?' PRENDA NUEVA':' PRENDAS NUEVAS'); pill(x,t,W-56,top+gh-84,64,C().bg,C().texto,26,'right'); } selloPortada(x,W-260,top+gh-210,-8);
   const L=64; if(LK){ resumenPortada(x,L,await titulosPortada(x,L,1232,W-2*L)); abajoPortada(x,W,L); return; }
   resumenPortada(x,L,await titulosPortada(x,L,1290,W-2*L)); datosPortada(x,L,1530,W-2*L,170); pieVenta(x,L,W-L,1840); }
 // C · Cartas: "NEW DROP" gigante de fondo y 3 fotos como cartas inclinadas
@@ -454,7 +473,7 @@ async function hpCartas(c){ const x=c.getContext('2d'),W=1080,H=1920,LK=conLink(
   let us=(DB.drop.sel||[]).filter(Boolean); if(us.length<3) us=DB.prendas.map(p=>p.fotos[0]).filter(Boolean); const fs=await Promise.all(us.slice(0,3).map(u=>cargarImg(u).catch(()=>null)));
   const dy=LK?-110:0, pos=[[-7,250,760+dy],[6,830,760+dy],[-1,540,700+dy]]; // ángulo, centro x, centro y (la de en medio va encima)
   pos.forEach(([a,cx,cy],i)=>{ const f=fs[i%Math.max(1,fs.length)]||null, w=440,h=600; x.save(); x.translate(cx,cy); x.rotate(a*Math.PI/180);
-    x.fillStyle=C().texto; rr(x,-w/2-10,-h/2-10,w+20,h+20,26); x.fill(); x.save(); rr(x,-w/2,-h/2,w,h,18); x.clip(); cover(x,f,-w/2,-h/2,w,h,0.2); x.restore(); x.restore(); });
+    x.fillStyle=C().texto; rr(x,-w/2-10,-h/2-10,w+20,h+20,26); x.fill(); x.save(); rr(x,-w/2,-h/2,w,h,18); x.clip(); cover(x,f,-w/2,-h/2,w,h,0.2); x.restore(); x.restore(); }); selloPortada(x,W-290,LK?330:400,7);
   barraArriba(x,W,150); const L=64; x.fillStyle=C().texto; const t1=(DB.drop.t1||'').toUpperCase().trim(), lm=await logoMarca(), yl=LK?1215:1320;
   if(lm) dibujaLogoMarca(x,lm,W/2,yl,W-2*L-80,LK?150:190,'center'); else { fitFont(x,t1,'#px Anton',LK?190:230,W-2*L); x.textAlign='center'; x.fillText(t1,W/2,yl+10); } x.textAlign='center';
   const t2s=t2.join(' '); x.font='800 40px Inter'; sp(x,14); x.fillStyle=C().acento; x.fillText(t2s,W/2+7,LK?1290:1400); sp(x,0); x.textAlign='left';
