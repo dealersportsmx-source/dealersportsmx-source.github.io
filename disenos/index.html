@@ -612,6 +612,8 @@ async function bajar(lista){
 $('#bajar').onclick=()=>bajar(HECHAS);
 
 pintarPrendas(); pintarColores(); pintarTipos(); pintarPortada(); pintarMult();
+/* Si vienes de la app de Drops con "Mandar a Diseños", recoge ese lote y arma las historias solo. */
+try{ const _pend=localStorage.getItem('dealer_lote_disenos'); if(_pend){ localStorage.removeItem('dealer_lote_disenos'); const _o=JSON.parse(_pend); if(_o&&_o.items&&_o.items.length) setTimeout(()=>{ try{ window.recibirLote(_o.items,_o.info||{}); }catch(e){} },150); } }catch(e){}
 if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{})); }
 </script>
 </body>

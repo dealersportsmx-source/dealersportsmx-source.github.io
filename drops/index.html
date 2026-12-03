@@ -276,7 +276,8 @@ async function vistaMarca(m,fuente){
   <div id="proximos"></div>
   <div class="bar"><input id="q" placeholder="Buscar por nombre o número de modelo" value="${esc(FILTRO.q)}">
     <label class="chk"><input type="checkbox" id="solo" ${FILTRO.solo?'checked':''}> Solo disponibles</label>
-    <button class="btn ghost sm" id="recargar">Actualizar</button></div>
+    <button class="btn ghost sm" id="recargar">Actualizar</button>
+    <button class="btn sm" id="aDisenos" title="Mandar estas prendas a la app Diseños">🎨 A Diseños</button></div>
   <div id="prods"><p class="empty">Cargando…</p></div>`;
   $('#codigo').onchange=e=>{ m.codigo=e.target.value.trim(); guardar(); toast(m.codigo?'Código guardado: '+m.codigo:'Sin código'); };
   document.querySelectorAll('#tabs [data-f]').forEach(b=>b.onclick=()=>location.hash='#/m/'+m.id+'/'+encodeURIComponent(b.dataset.f));
@@ -285,6 +286,7 @@ async function vistaMarca(m,fuente){
     const q=FILTRO.q.trim().toLowerCase();
     let ls=ps.filter(p=>!q||(p.title+' '+(p.tags||[]).join(' ')+' '+p.handle).toLowerCase().includes(q));
     if(FILTRO.solo) ls=ls.filter(disponible);
+    lsActual=ls;
     const nuevos=new Set((DB.monitor.nuevos||{})[m.id]||[]);
     $('#prods').innerHTML=ls.length?`<p class="note">${ls.length} ${ls.length===1?'producto':'productos'}</p><div class="grid">${ls.map(p=>{ const a=anteMax(p),pr=precioMin(p);
       return `<button class="prod" data-h="${esc(p.handle)}"><img loading="lazy" src="${esc(img(p.images&&p.images[0]&&p.images[0].src,300))}" alt=""><div><b>${esc(p.title)}</b>
@@ -292,7 +294,8 @@ async function vistaMarca(m,fuente){
       :`<p class="empty">${ps.length?'Ningún producto coincide.':'Esta colección está vacía por ahora. Cuando la marca suba el drop aparecerá aquí.'}</p>`;
     document.querySelectorAll('#prods [data-h]').forEach(b=>b.onclick=()=>abrirProducto(m,ps.find(p=>p.handle===b.dataset.h)));
   };
-  let ps=[];
+  let ps=[], lsActual=[];
+  $('#aDisenos').onclick=()=>mandarADisenos(lsActual,m,fuente);
   const cargarPs=async fresco=>{ try{ ps=await productos(m,fuente,fresco); const c=CACHE.get(m.id+'|'+fuente); if(c&&c.nota&&$('#notaArchivo')) $('#notaArchivo').innerHTML='<b>'+esc(c.nota)+'</b><br>'+$('#notaArchivo').innerHTML; dibujar(ps); }catch(e){ $('#prods').innerHTML=`<p class="empty">${esc(e.message||e)}</p>`; } };
   $('#q').oninput=e=>{ FILTRO.q=e.target.value; dibujar(ps); };
   $('#solo').onchange=e=>{ FILTRO.solo=e.target.checked; dibujar(ps); };
@@ -304,6 +307,39 @@ async function vistaMarca(m,fuente){
       ${ls.map(x=>`<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><span class="sp">${esc(x.t)} <small style="color:var(--muted)">· ${x.n} ${x.n===1?'prenda':'prendas'}${x.f?' · sale '+fechaCorta(x.f):''}</small></span><button class="btn sm" data-vig="${esc(x.h)}">Vigilar</button></div>`).join('')}</div>`;
     el.querySelectorAll('[data-vig]').forEach(b=>b.onclick=()=>{ const h=b.dataset.vig; if(!m.cols.includes(h)) m.cols.unshift(h); guardar(); toast('Ya vigilas '+b.closest('.row').querySelector('.sp').firstChild.textContent.trim()); location.hash='#/m/'+m.id+'/'+encodeURIComponent(h); });
   }).catch(()=>{});
+}
+
+/* Manda las prendas que estás viendo a la app Diseños (mismo dominio: se pasan por el almacenamiento, sin Chrome ni extensión). */
+function mandarADisenos(lista,m,fuente){
+  const prods=(lista||[]).filter(p=>p&&(p.variants||p.images));
+  if(!prods.length){ toast('No hay prendas para mandar'); return; }
+  const items=[];
+  prods.forEach(p=>{
+    const vs=p.variants||[], opts=p.options||[];
+    let ci=opts.findIndex(o=>/colou?r/i.test(o.name||'')), ti=opts.findIndex(o=>/size|talla/i.test(o.name||''));
+    if(ci<0&&ti<0&&opts.length>=2){ ci=0; ti=1; }
+    const val=(v,i)=> i>=0 ? v['option'+(i+1)] : '';
+    const colOf=v=>{ let c=val(v,ci); if(!c||/^default title$/i.test(c)) c=''; return c; };
+    const szOf=v=>{ let s=val(v,ti); if(!s&&ti<0&&opts.length===1&&!/colou?r/i.test((opts[0]||{}).name||'')) s=v.option1; if(/^default title$/i.test(s||'')) s=''; return s||''; };
+    const colores=vs.length?[...new Set(vs.map(colOf))]:[''];
+    const hayColor=colores.some(c=>c);
+    (hayColor?colores:['']).forEach(col=>{
+      const vc=vs.filter(v=>colOf(v)===col);
+      const ref=vc[0]||vs[0]||{};
+      let fotos=vc.map(v=>v.featured_image&&v.featured_image.src).filter(Boolean);
+      fotos=fotos.concat((p.images||[]).map(im=>im&&im.src).filter(Boolean));
+      fotos=[...new Set(fotos)].map(s=>String(s).replace(/^\/\//,'https://')).slice(0,8);
+      const tallas=[...new Set(vc.map(szOf).filter(Boolean))].map(t=>({t}));
+      const precio=Number(ref.price)||precioMin(p)||'';
+      const antes=Number(ref.compare_at_price)||anteMax(p)||0;
+      items.push({nombre:p.title||'',color:hayColor?col:'',fotos,tallas,precioUsd:precio||'',precioAntesUsd:antes>precio?antes:''});
+    });
+  });
+  if(!items.length){ toast('No hay prendas para mandar'); return; }
+  try{ localStorage.setItem('dealer_lote_disenos',JSON.stringify({items,info:{marca:m.nombre||'',coleccion:(fuente||'').replace(/-/g,' ').trim()},ts:Date.now()})); }
+  catch(e){ toast('Son demasiadas prendas: filtra algunas y vuelve a intentar'); return; }
+  toast(items.length+' prenda'+(items.length===1?'':'s')+' → abriendo Diseños…');
+  setTimeout(()=>{ location.href='/disenos/'; },350);
 }
 
 async function elegirColecciones(m){
