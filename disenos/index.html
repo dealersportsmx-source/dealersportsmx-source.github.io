@@ -89,7 +89,7 @@ input:not([type=checkbox]):not([type=color]):not([type=file]),select,textarea{di
     <label>Encuadre de las fotos<select id="encuadre"><option value="0.1">Arriba</option><option value="0.4">Centro</option><option value="0.85">Abajo</option></select></label>
   </div>
   <div class="g2">
-    <label>Precio en las historias y el post<select id="precioModo"><option value="">Mostrar el precio</option><option value="ocultar">Sin precio (solo el texto y la caja de "Aparta con")</option></select></label>
+    <label>Precio en las historias y el post<select id="precioModo"><option value="">Mostrar el precio</option><option value="ocultar">Sin precio (solo el texto y la caja de "Aparta con")</option><option value="soloAparta">Sin precio y sin texto (solo la caja de "Aparta con")</option></select></label>
     <label>Texto en lugar del precio<input id="precioTexto" list="textosPrecio" placeholder="PRECIO MUY PRONTO" autocapitalize="characters"><datalist id="textosPrecio"><option>PRECIO MUY PRONTO</option><option>PREGUNTA POR DM</option><option>PRECIO AL ABRIR EL DROP</option></datalist></label>
   </div>
   <div class="note"><b>Fotos de las portadas</b> (post e historias; toca para escoger, el número es el orden; la 1 es la foto grande). Salen las fotos de tus prendas y las que subas aquí.</div>
@@ -364,8 +364,9 @@ function logo(x,X,Y,w,col){ const l=logoTinto(col||C().texto); x.drawImage(l,X,Y
 const C=()=>DB.colores;
 // tallas que se dibujan: las de la prenda, ninguna, o un solo letrero "TODAS LAS TALLAS" (opción del drop)
 // precio opcional: si la marca aún no anuncia precios, en su lugar va un texto (ej. PRECIO MUY PRONTO)
-const sinPrecio=()=>DB.drop.precioModo==='ocultar';
-const textoSinPrecio=()=>(DB.drop.precioTexto||'PRECIO MUY PRONTO').toUpperCase().trim();
+const sinPrecio=()=>DB.drop.precioModo==='ocultar'||DB.drop.precioModo==='soloAparta';
+// "soloAparta": ni precio ni texto, solo la caja de "Aparta con" a lo ancho
+const textoSinPrecio=()=>DB.drop.precioModo==='soloAparta'?'':(DB.drop.precioTexto||'PRECIO MUY PRONTO').toUpperCase().trim();
 function listaTallas(p){ const m=DB.drop.tallasModo||'mostrar'; if(m==='ocultar') return []; if(m==='todas') return [{t:'TODAS LAS TALLAS',on:true}]; return p.tallas.filter(t=>t.on); }
 const pct=p=>{ if(!(p.antes>p.precio)) return ''; const f=parseFloat(DB.drop.pct)||0; return '-'+(f>0&&f<100?f:Math.round((1-p.precio/p.antes)*100))+'%'; };
 function cajaApartado(x,bx,by,bw,bh,p){ x.fillStyle=C().caja; rr(x,bx,by,bw,bh,22); x.fill(); x.fillStyle=C().cajaTexto; x.textAlign='center'; const s=Math.max(.8,bh/300);
@@ -397,7 +398,7 @@ async function historiaProducto(c,p){ const x=c.getContext('2d'),W=1080,L=56,NF=
   const top=B+232, bw=310, bh=196, bx=W-L-bw;
   if(sinPrecio()){ // la marca aún no anuncia precios: en su lugar un texto (ej. PRECIO MUY PRONTO) y cómo apartar
     // si la prenda tiene "Aparta con", su caja sale a la derecha (sin precio, solo el apartado)
-    x.fillStyle=C().texto; const tx=textoSinPrecio(); fitFont(x,tx,'#px Anton',104,p.anticipo?bx-L-24:W-2*L); x.fillText(tx,L,top+150); if(p.anticipo) cajaApartado(x,bx,top-6,bw,bh,p);
+    x.fillStyle=C().texto; const tx=textoSinPrecio(); if(!tx&&p.anticipo){ cajaApartado(x,L,top-6,W-2*L,bh,p); return; } fitFont(x,tx,'#px Anton',104,p.anticipo?bx-L-24:W-2*L); x.fillText(tx,L,top+150); if(p.anticipo) cajaApartado(x,bx,top-6,bw,bh,p);
     x.fillStyle=C().suave; x.font='700 26px Inter'; sp(x,3); x.fillText('MÁNDANOS DM PARA APARTARLA',L,top+200); sp(x,0); return; }
   if(p.antes>p.precio){ x.font='46px Anton'; x.fillStyle=rgba(C().texto,.45); const at=mx(p.antes), aw=x.measureText(at).width; x.fillText(at,L,top+50);
     x.strokeStyle=C().acento; x.lineWidth=5; x.beginPath(); x.moveTo(L-4,top+33); x.lineTo(L+aw+4,top+33); x.stroke();
@@ -519,7 +520,8 @@ async function postLamina(c,p,i){ const x=c.getContext('2d'),W=1080,H=1350; x.fi
   y+=110; x.fillStyle=C().texto; x.font=NF; nomL.forEach((l,i)=>x.fillText(l,L,y+i*NL)); y+=d+60; x.fillStyle=C().suave; x.font='500 32px Inter'; x.fillText(p.detalle||'',L,y);
   y+=70; let cx=L; x.font='800 24px Inter'; listaTallas(p).forEach(t=>{ const w=Math.max(60,x.measureText(t.t).width+32); if(cx+w>1040) return; corte(x,cx,y-38,w+12,52,null,rgba(C().texto,.45)); x.fillStyle=C().texto; x.textAlign='center'; x.fillText(t.t,cx+w/2,y-3); x.textAlign='left'; cx+=w+22; });
   y+=58; const ay=y;
-  if(sinPrecio()){ x.fillStyle=C().texto; const tx=textoSinPrecio(); fitFont(x,tx,'#px Anton',96,p.anticipo?700-L-24:960); x.fillText(tx,L,y+100); x.fillStyle=C().suave; x.font='700 26px Inter'; sp(x,3); x.fillText('MÁNDANOS DM PARA APARTARLA',L,y+150); sp(x,0); if(p.anticipo) cajaApartado(x,700,ay-66,320,240,p); }
+  if(sinPrecio()&&!textoSinPrecio()&&p.anticipo) cajaApartado(x,L,ay-40,960,200,p);
+  else if(sinPrecio()){ x.fillStyle=C().texto; const tx=textoSinPrecio(); fitFont(x,tx,'#px Anton',96,p.anticipo?700-L-24:960); x.fillText(tx,L,y+100); x.fillStyle=C().suave; x.font='700 26px Inter'; sp(x,3); x.fillText('MÁNDANOS DM PARA APARTARLA',L,y+150); sp(x,0); if(p.anticipo) cajaApartado(x,700,ay-66,320,240,p); }
   else { x.font='120px Anton'; x.fillStyle=C().texto; x.fillText(mx(p.precio),L,y+110); const aw=x.measureText(mx(p.precio)).width;
   if(p.antes>p.precio){ x.font='600 30px Inter'; x.fillStyle=rgba(C().texto,.5); const at='Antes '+mx(p.antes),atw=x.measureText(at).width; x.fillText(at,L+aw+30,y+50); x.strokeStyle=C().acento; x.lineWidth=4; x.beginPath(); x.moveTo(L+aw+30,y+40); x.lineTo(L+aw+30+atw,y+40); x.stroke(); x.fillStyle=C().acento; x.font='800 30px Inter'; x.fillText(pct(p),L+aw+30,y+100); }
   if(p.anticipo) cajaApartado(x,700,ay-66,320,240,p); }
