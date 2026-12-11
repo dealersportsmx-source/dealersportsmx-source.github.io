@@ -1742,6 +1742,14 @@ function toast(s){ const el=$('#toast'); el.textContent=s; el.classList.add('on'
 
 
 
+/* Preventa que ya cerró (3 horas después de su fecha): pasa sola a Sobre pedido, igual que lo hace el robot en la tienda.
+   Si no, la tienda la esconde y "Publicar tienda" la regresaría a Preventa. */
+async function cerrarPreventas(){
+  const lim=Date.now()-3*3600e3, ps=productos.filter(p=>B(p)==='early'&&dropDate(p)&&dropDate(p).getTime()<lim);
+  for(const p of ps){ p.estado='preventa'; p.dropFecha=''; try{ await put('productos',p); }catch(e){} }
+  if(ps.length) setTimeout(()=>toast(ps.length===1?'1 preventa ya cerró: pasó a Sobre pedido':ps.length+' prendas de preventas que ya cerraron pasaron a Sobre pedido'),600);
+}
+
 /* ---------- inicio ---------- */
 (async()=>{
   renderTabs();
@@ -1749,6 +1757,7 @@ function toast(s){ const el=$('#toast'); el.textContent=s; el.classList.add('on'
   catch(e){ const f=$('#fatal'); f.hidden=false; f.textContent='Este navegador no deja guardar datos aquí (puede ser modo privado). Ábrelo en Safari o Chrome normal.'; $('#subInfo').textContent=''; return; }
   if(typeof seedDemo==='function') await seedDemo(false);
   productos=await getAll('productos').catch(()=>[]); cargarDolar();
+  await cerrarPreventas();
   await refreshList();
   cargarVivo(); // lo publicado y lo que el bot marcó: para la pestaña Ocultos
   // link con prendas ya marcadas (…/catalogo/#sel=id1,id2): abre Seleccionar con esas; tú decides si las eliminas
