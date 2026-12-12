@@ -464,7 +464,7 @@ const DIAS=['dom','lun','mar','mié','jue','vie','sáb'];
 const MESES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 const TALLAS=['XS','S','M','L','XL','2XL'];
 // los mismos nombres que los botones de HOMBRE y MUJER en la tienda (Tops/Sports bras/Bikers/Vestidos/Tenis se quedan para productos viejos)
-const CATS=['Playeras','Tank tops','Compresión','Tops deportivos','Crop tops','Bodysuits','Hoodies','Pants','Shorts','Leggings','Conjuntos','Tops','Sports bras','Bikers','Vestidos','Tenis','Accesorios'];
+const CATS=['Playeras','Tank tops','Compresión','Tops deportivos','Crop tops','Bodysuits','Hoodies','Chamarras','Pants','Shorts','Leggings','Conjuntos','Tops','Sports bras','Bikers','Vestidos','Tenis','Accesorios'];
 const ABAJO=['Pants','Shorts','Bikers','Leggings'];
 /* Tipo de prenda según el nombre (igual que en la tienda). '' = no se reconoce: sale "Revisar tipo" para que lo elijas tú.
    Si tú eliges la categoría a mano en la ficha, esa manda. */
@@ -473,11 +473,19 @@ function tipoPorNombre(nombre,linea){
   const t=re=>re.test(s), mujer=linea!=='hombre';
   if(t(/\b(jugs?|bottles?|botellas?|termos?|tumblers?|shakers?|hats?|caps?|gorras?|snapbacks?|beanies?|socks?|calcetas?|calcetines|bags?|backpacks?|mochilas?|duffles?|straps?|keychains?|llaveros?|necklaces?|bracelets?|chains?|belts?|gloves?|guantes|towels?|toallas?|wallets?|briefs?|boxers?|underwear|calzones?|trusas?|bralettes?|thongs?|holdalls?|totes?|crossbody|headbands?|sweatbands?|wrist|crew singles?)\b/)) return 'Accesorios';
   if(t(/compression|compresion/)) return 'Compresión';
+  // mujer, tipos generales (como los agrupa YoungLA): rompers/vestidos van con Bodysuits, faldas con Shorts, chamarras aparte
+  if(mujer&&t(/\b(bodysuits?|rompers?|jumpsuits?|catsuits?|onesies?|unitards?|playsuits?|dress(es)?|vestidos?)\b/)) return 'Bodysuits';
+  if(mujer&&t(/\b(camis?|camisoles?)\b/)) return 'Tank tops';
+  if(mujer&&!t(/hoodies?|sudaderas?/)&&t(/\b(jackets?|windbreakers?|puffers?|coats?|vests?|bombers?|shackets?|chamarras?|chaquetas?|chalecos?)\b/)) return 'Chamarras';
+  if(mujer&&t(/\bbandeaus?\b/)) return 'Tops deportivos';
+  if(mujer&&t(/\b(flares?)\b/)) return 'Leggings';
+  if(mujer&&t(/\b(skirts?|skorts?|faldas?)\b/)) return 'Shorts';
   if(t(/\b(tanks?|sleeveless|stringers?|cut-?offs?)\b/)) return 'Tank tops';
-  if(t(/hoodies?|zip-?ups?|\bzips?\b|quarter-?zips?|sweatshirts?|crewnecks?|\bcrews?\b|sudaderas?/)) return 'Hoodies';
+  if(t(/hoodies?|zip-?ups?|\bzips?\b|quarter-?zips?|sweatshirts?|crewnecks?|\bcrews?\b|sudaderas?|jackets?|chamarras?|chaquetas?|windbreakers?|puffers?|pullovers?/)) return 'Hoodies';
   if(t(/leggings?/)) return 'Leggings';
   if(t(/\b(shorts?|jorts|bikers?)\b/)) return 'Shorts';
   if(t(/\b(pants?|joggers?|sweatpants|sweats|jeans?|trousers?|pantalon(es)?)\b/)) return 'Pants';
+  if(t(/\b(sweaters?|sueteres?|cardigans?)\b/)) return 'Hoodies';
   if(mujer&&t(/sports? bras?|\bbras?\b/)) return 'Tops deportivos';
   if(mujer&&t(/\bcrop/)) return 'Crop tops';
   if(mujer&&t(/\b(sets?|conjuntos?)\b/)) return 'Conjuntos';
