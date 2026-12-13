@@ -1,7 +1,265 @@
 {
-    "actualizado":  "2026-12-02 (restock programado, existencias por confirmar el dia del drop)",
-    "nota":  "Gymshark x David Laid - RESTOCK el domingo 14 de diciembre a la 1:00 p.m. (hora de Monterrey). Mismo precio $77 (ahorras $33). Estan agotados hasta ese dia: agrega las tallas que quieras y toca Lanzar a la hora del drop.",
+    "actualizado":  "2026-12-13 (drop Subject 6 + restock cargos David Laid, existencias por confirmar el dia del drop)",
+    "nota":  "Drop Gymshark x David Laid - domingo 14 de diciembre a la 1:00 p.m. (hora de Monterrey). NUEVO: Subject 6 (playera seamless manga larga $50 y manga corta $44). Ademas REGRESAN los David Laid Cargo Pants a $77 (ahorras $33). Todo esta agotado hasta esa hora: agrega las tallas que quieras y toca Lanzar a la hora del drop.",
     "products":  [
+                     {
+                         "handle":  "gymshark-subject-6-seamless-long-sleeve-t-shirt-white-mist-grey-light-grey",
+                         "title":  "Gymshark X David Laid Subject 6 Seamless Long Sleeve T-Shirt",
+                         "tags":  [
+                                      "david laid",
+                                      "subject 6",
+                                      "nuevo",
+                                      "14 dic 1pm"
+                                  ],
+                         "images":  [
+                                        {
+                                            "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_0_Seamless_LS_T_Shirt_GS_White_GS_Mist_Grey_GS_Light_Grey_A5B9J_WF8H_1.jpg?v=1797183653"
+                                        },
+                                        {
+                                            "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_0_Seamless_LS_T_Shirt_GS_White_GS_Mist_Grey_GS_Light_Grey_A5B9J_WF8H_2.jpg?v=1797183653"
+                                        },
+                                        {
+                                            "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_0_Seamless_LS_T_Shirt_GS_White_GS_Mist_Grey_GS_Light_Grey_A5B9J_WF8H_3.jpg?v=1797183660"
+                                        },
+                                        {
+                                            "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_0_Seamless_LS_T_Shirt_GS_White_GS_Mist_Grey_GS_Light_Grey_A5B9J_WF8H_4.jpg?v=1797183660"
+                                        },
+                                        {
+                                            "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_0_Seamless_LS_T_Shirt_GS_White_GS_Mist_Grey_GS_Light_Grey_A5B9J_WF8H_5.jpg?v=1797183660"
+                                        },
+                                        {
+                                            "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_0_Seamless_LS_T_Shirt_GS_White_GS_Mist_Grey_GS_Light_Grey_A5B9J_WF8H_6.jpg?v=1797183660"
+                                        }
+                                    ],
+                         "options":  [
+                                         {
+                                             "name":  "Color",
+                                             "values":  [
+                                                            "White/Mist Grey/Light Grey"
+                                                        ]
+                                         },
+                                         {
+                                             "name":  "Talla",
+                                             "values":  [
+                                                            "XS",
+                                                            "S",
+                                                            "M",
+                                                            "L",
+                                                            "XL",
+                                                            "XXL",
+                                                            "3XL"
+                                                        ]
+                                         }
+                                     ],
+                         "variants":  [
+                                          {
+                                              "id":  39661623181515,
+                                              "option1":  "White/Mist Grey/Light Grey",
+                                              "option2":  "XS",
+                                              "available":  false,
+                                              "price":  "50.00",
+                                              "compare_at_price":  null,
+                                              "featured_image":  {
+                                                                     "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_0_Seamless_LS_T_Shirt_GS_White_GS_Mist_Grey_GS_Light_Grey_A5B9J_WF8H_1.jpg?v=1797183653"
+                                                                 }
+                                          },
+                                          {
+                                              "id":  39661619577035,
+                                              "option1":  "White/Mist Grey/Light Grey",
+                                              "option2":  "S",
+                                              "available":  false,
+                                              "price":  "50.00",
+                                              "compare_at_price":  null,
+                                              "featured_image":  {
+                                                                     "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_0_Seamless_LS_T_Shirt_GS_White_GS_Mist_Grey_GS_Light_Grey_A5B9J_WF8H_1.jpg?v=1797183653"
+                                                                 }
+                                          },
+                                          {
+                                              "id":  39661637566667,
+                                              "option1":  "White/Mist Grey/Light Grey",
+                                              "option2":  "M",
+                                              "available":  false,
+                                              "price":  "50.00",
+                                              "compare_at_price":  null,
+                                              "featured_image":  {
+                                                                     "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_0_Seamless_LS_T_Shirt_GS_White_GS_Mist_Grey_GS_Light_Grey_A5B9J_WF8H_1.jpg?v=1797183653"
+                                                                 }
+                                          },
+                                          {
+                                              "id":  39661672530123,
+                                              "option1":  "White/Mist Grey/Light Grey",
+                                              "option2":  "L",
+                                              "available":  false,
+                                              "price":  "50.00",
+                                              "compare_at_price":  null,
+                                              "featured_image":  {
+                                                                     "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_0_Seamless_LS_T_Shirt_GS_White_GS_Mist_Grey_GS_Light_Grey_A5B9J_WF8H_1.jpg?v=1797183653"
+                                                                 }
+                                          },
+                                          {
+                                              "id":  39661665124555,
+                                              "option1":  "White/Mist Grey/Light Grey",
+                                              "option2":  "XL",
+                                              "available":  false,
+                                              "price":  "50.00",
+                                              "compare_at_price":  null,
+                                              "featured_image":  {
+                                                                     "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_0_Seamless_LS_T_Shirt_GS_White_GS_Mist_Grey_GS_Light_Grey_A5B9J_WF8H_1.jpg?v=1797183653"
+                                                                 }
+                                          },
+                                          {
+                                              "id":  39661621215435,
+                                              "option1":  "White/Mist Grey/Light Grey",
+                                              "option2":  "XXL",
+                                              "available":  false,
+                                              "price":  "50.00",
+                                              "compare_at_price":  null,
+                                              "featured_image":  {
+                                                                     "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_0_Seamless_LS_T_Shirt_GS_White_GS_Mist_Grey_GS_Light_Grey_A5B9J_WF8H_1.jpg?v=1797183653"
+                                                                 }
+                                          },
+                                          {
+                                              "id":  39661656441035,
+                                              "option1":  "White/Mist Grey/Light Grey",
+                                              "option2":  "3XL",
+                                              "available":  false,
+                                              "price":  "50.00",
+                                              "compare_at_price":  null,
+                                              "featured_image":  {
+                                                                     "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_0_Seamless_LS_T_Shirt_GS_White_GS_Mist_Grey_GS_Light_Grey_A5B9J_WF8H_1.jpg?v=1797183653"
+                                                                 }
+                                          }
+                                      ]
+                     },
+                     {
+                         "handle":  "gymshark-subject-6-short-sleeve-t-shirt-white-mist-grey-light-grey",
+                         "title":  "Gymshark X David Laid Subject 6 Short Sleeve T-Shirt",
+                         "tags":  [
+                                      "david laid",
+                                      "subject 6",
+                                      "nuevo",
+                                      "14 dic 1pm"
+                                  ],
+                         "images":  [
+                                        {
+                                            "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_SS_Top_GS_White_GS_Mist_Grey_GS_Light_Grey_B6C6N_WF8H_1.jpg?v=1797183872"
+                                        },
+                                        {
+                                            "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_SS_Top_GS_White_GS_Mist_Grey_GS_Light_Grey_B6C6N_WF8H_2.jpg?v=1797183862"
+                                        },
+                                        {
+                                            "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_SS_Top_GS_White_GS_Mist_Grey_GS_Light_Grey_B6C6N_WF8H_3.jpg?v=1797183873"
+                                        },
+                                        {
+                                            "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_SS_Top_GS_White_GS_Mist_Grey_GS_Light_Grey_B6C6N_WF8H_4.jpg?v=1797183862"
+                                        },
+                                        {
+                                            "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_SS_Top_GS_White_GS_Mist_Grey_GS_Light_Grey_B6C6N_WF8H_5.jpg?v=1797183872"
+                                        },
+                                        {
+                                            "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_SS_Top_GS_White_GS_Mist_Grey_GS_Light_Grey_B6C6N_WF8H_7.jpg?v=1797183889"
+                                        }
+                                    ],
+                         "options":  [
+                                         {
+                                             "name":  "Color",
+                                             "values":  [
+                                                            "White/Mist Grey/Light Grey"
+                                                        ]
+                                         },
+                                         {
+                                             "name":  "Talla",
+                                             "values":  [
+                                                            "XXS",
+                                                            "XS",
+                                                            "S",
+                                                            "M",
+                                                            "L",
+                                                            "XL",
+                                                            "XXL"
+                                                        ]
+                                         }
+                                     ],
+                         "variants":  [
+                                          {
+                                              "id":  39662854013131,
+                                              "option1":  "White/Mist Grey/Light Grey",
+                                              "option2":  "XXS",
+                                              "available":  false,
+                                              "price":  "44.00",
+                                              "compare_at_price":  null,
+                                              "featured_image":  {
+                                                                     "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_SS_Top_GS_White_GS_Mist_Grey_GS_Light_Grey_B6C6N_WF8H_1.jpg?v=1797183872"
+                                                                 }
+                                          },
+                                          {
+                                              "id":  39662854406347,
+                                              "option1":  "White/Mist Grey/Light Grey",
+                                              "option2":  "XS",
+                                              "available":  false,
+                                              "price":  "44.00",
+                                              "compare_at_price":  null,
+                                              "featured_image":  {
+                                                                     "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_SS_Top_GS_White_GS_Mist_Grey_GS_Light_Grey_B6C6N_WF8H_1.jpg?v=1797183872"
+                                                                 }
+                                          },
+                                          {
+                                              "id":  39662854439115,
+                                              "option1":  "White/Mist Grey/Light Grey",
+                                              "option2":  "S",
+                                              "available":  false,
+                                              "price":  "44.00",
+                                              "compare_at_price":  null,
+                                              "featured_image":  {
+                                                                     "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_SS_Top_GS_White_GS_Mist_Grey_GS_Light_Grey_B6C6N_WF8H_1.jpg?v=1797183872"
+                                                                 }
+                                          },
+                                          {
+                                              "id":  39662854504651,
+                                              "option1":  "White/Mist Grey/Light Grey",
+                                              "option2":  "M",
+                                              "available":  false,
+                                              "price":  "44.00",
+                                              "compare_at_price":  null,
+                                              "featured_image":  {
+                                                                     "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_SS_Top_GS_White_GS_Mist_Grey_GS_Light_Grey_B6C6N_WF8H_1.jpg?v=1797183872"
+                                                                 }
+                                          },
+                                          {
+                                              "id":  39662853914827,
+                                              "option1":  "White/Mist Grey/Light Grey",
+                                              "option2":  "L",
+                                              "available":  false,
+                                              "price":  "44.00",
+                                              "compare_at_price":  null,
+                                              "featured_image":  {
+                                                                     "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_SS_Top_GS_White_GS_Mist_Grey_GS_Light_Grey_B6C6N_WF8H_1.jpg?v=1797183872"
+                                                                 }
+                                          },
+                                          {
+                                              "id":  39662853849291,
+                                              "option1":  "White/Mist Grey/Light Grey",
+                                              "option2":  "XL",
+                                              "available":  false,
+                                              "price":  "44.00",
+                                              "compare_at_price":  null,
+                                              "featured_image":  {
+                                                                     "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_SS_Top_GS_White_GS_Mist_Grey_GS_Light_Grey_B6C6N_WF8H_1.jpg?v=1797183872"
+                                                                 }
+                                          },
+                                          {
+                                              "id":  39662854635723,
+                                              "option1":  "White/Mist Grey/Light Grey",
+                                              "option2":  "XXL",
+                                              "available":  false,
+                                              "price":  "44.00",
+                                              "compare_at_price":  null,
+                                              "featured_image":  {
+                                                                     "src":  "https://cdn.shopify.com/s/files/1/0098/8822/files/Subject_6_SS_Top_GS_White_GS_Mist_Grey_GS_Light_Grey_B6C6N_WF8H_1.jpg?v=1797183872"
+                                                                 }
+                                          }
+                                      ]
+                     },
                      {
                          "handle":  "gymshark-x-david-laid-cargo-pants-pants-black-aw26",
                          "title":  "Gymshark X David Laid Cargo Pants (Regular Fit)",
