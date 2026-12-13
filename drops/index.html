@@ -442,7 +442,11 @@ const totalC=c=>c.items.reduce((s,i)=>s+i.precio*i.qty,0);
 const prendasC=c=>c.items.reduce((s,i)=>s+i.qty,0);
 function nuevoCarrito(marca){ const n=DB.carritos.filter(c=>c.marca===marca).length+1;
   const c={id:uid(),marca,nombre:'Carrito '+n,items:[],creado:Date.now(),lanzado:0}; DB.carritos.push(c); return c; }
+const esGs=m=>!!m&&m.id==='gymshark';
+function linksProd(c){ const m=marcaDe(c.marca); if(!m) return []; const seen=new Set(), out=[];
+  c.items.forEach(i=>{ if(i.handle&&!seen.has(i.handle)){ seen.add(i.handle); out.push(m.dom+'/products/'+i.handle); } }); return out; }
 function linkPago(c){ const m=marcaDe(c.marca); if(!m||!c.items.length) return '';
+  if(esGs(m)) return m.dom+'/products/'+c.items[0].handle;
   return `${m.pago||m.dom}/cart/${c.items.map(i=>i.vid+':'+i.qty).join(',')}${m.codigo?'?discount='+encodeURIComponent(m.codigo):''}`; }
 // reparte las prendas en carritos que no pasen del tope (por precio, una pieza a la vez)
 function dividir(c){
@@ -466,10 +470,11 @@ function vistaCarritos(){
       ${tot>DB.tope?`<p class="warn">Pasa tu tope de ${usd(DB.tope)}. Toca "Dividir".</p>`:''}
       ${c.items.length?(nd?`<p class="warn">${nd} ${nd===1?'prenda aparece':'prendas aparecen'} agotada o sin salir todavía.</p>`:'<p class="ok">Todo disponible la última vez que se revisó.</p>'):''}
       ${c.items.map(i=>`<div class="item"><img src="${esc(img(i.img,120))}" alt=""><div><b>${esc(i.titulo)}</b><span>${esc(i.variante)} · ${usd(i.precio)}${i.disp?'':' · <span class="warn">agotado</span>'}</span></div>
-        <div class="row" style="gap:4px"><div class="qty"><button data-q="-1" data-v="${i.vid}">−</button><b>${i.qty}</b><button data-q="1" data-v="${i.vid}">+</button></div></div></div>`).join('')||'<p class="note">Vacío. Entra a una marca y agrega prendas.</p>'}
+        <div class="row" style="gap:4px">${esGs(m)?`<a class="btn ghost sm" href="${esc(m.dom+'/products/'+i.handle)}" target="_blank" rel="noopener">Abrir ↗</a>`:''}<div class="qty"><button data-q="-1" data-v="${i.vid}">−</button><b>${i.qty}</b><button data-q="1" data-v="${i.vid}">+</button></div></div></div>`).join('')||'<p class="note">Vacío. Entra a una marca y agrega prendas.</p>'}
+      ${esGs(m)&&c.items.length?`<p class="note">Gymshark no deja precargar el carrito. Toca <b>Abrir prendas</b>: se abre cada una en su página; elige la talla, toca <b>Add to bag</b> y paga ahí.</p>`:''}
       <div class="row" style="margin-top:12px">
-        ${c.items.length?`<a class="btn go" href="${esc(linkPago(c))}" target="_blank" rel="noopener" data-lanzar="${c.id}">${c.lanzado?'Lanzar de nuevo':'Lanzar'}</a>`:''}
-        ${c.items.length?`<button class="btn ghost sm" data-copiar="${c.id}">Copiar link</button>`:''}
+        ${c.items.length?(esGs(m)?`<button class="btn go" data-abrirgs="${c.id}">${c.lanzado?'Abrir de nuevo':'Abrir prendas'}</button>`:`<a class="btn go" href="${esc(linkPago(c))}" target="_blank" rel="noopener" data-lanzar="${c.id}">${c.lanzado?'Lanzar de nuevo':'Lanzar'}</a>`):''}
+        ${c.items.length&&!esGs(m)?`<button class="btn ghost sm" data-copiar="${c.id}">Copiar link</button>`:''}
         ${tot>DB.tope?`<button class="btn ghost sm" data-dividir="${c.id}">Dividir</button>`:''}
         <button class="btn ghost sm" data-renombrar="${c.id}">Nombre</button>
         <span class="sp"></span><button class="x" data-borrar="${c.id}">Eliminar</button></div></div>`; };
@@ -482,6 +487,7 @@ function vistaCarritos(){
   document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{ const c=C(b.closest('[data-c]').dataset.c), it=c.items.find(i=>String(i.vid)===b.dataset.v);
     it.qty+=Number(b.dataset.q); if(it.qty<1) c.items.splice(c.items.indexOf(it),1); guardar(); pintar(); });
   document.querySelectorAll('[data-lanzar]').forEach(a=>a.addEventListener('click',()=>{ const c=C(a.dataset.lanzar); c.lanzado=Date.now(); guardar(); setTimeout(pintar,300); }));
+  document.querySelectorAll('[data-abrirgs]').forEach(b=>b.onclick=()=>{ const c=C(b.dataset.abrirgs); const ls=linksProd(c); if(!ls.length) return; ls.forEach(u=>window.open(u,'_blank','noopener')); c.lanzado=Date.now(); guardar(); setTimeout(pintar,400); });
   document.querySelectorAll('[data-copiar]').forEach(b=>b.onclick=async()=>{ try{ await navigator.clipboard.writeText(linkPago(C(b.dataset.copiar))); toast('Link copiado'); }catch(e){ prompt('Copia el link:',linkPago(C(b.dataset.copiar))); } });
   document.querySelectorAll('[data-dividir]').forEach(b=>b.onclick=()=>dividir(C(b.dataset.dividir)));
   document.querySelectorAll('[data-renombrar]').forEach(b=>b.onclick=()=>{ const c=C(b.dataset.renombrar), n=prompt('Nombre del carrito (ej. Pedido Juan):',c.nombre); if(n&&n.trim()){ c.nombre=n.trim(); guardar(); pintar(); } });
