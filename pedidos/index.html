@@ -106,7 +106,7 @@ const fechaHora=iso=>{ if(!iso) return ''; const f=new Date(iso); return f.toLoc
 const TARJ={visa:'Visa',master:'Mastercard',amex:'American Express',debvisa:'Visa débito',debmaster:'Mastercard débito',carnet:'Carnet'};
 const TIPO={anticipo:'Anticipo',completo:'Pago completo',resto:'Resto'};
 const ENVIO={m:'Monterrey y área metropolitana (a domicilio)',n:'FedEx o Estafeta (3 a 7 días hábiles)',x:'DHL (1 a 3 días hábiles)'};
-const DIR_K=['tel','cp','col','ciudad','edo','calle','ext','int','ref','mail'];
+const DIR_K=['tel','cp','col','ciudad','edo','calle','ext','int','ref','mail','promo'];
 const ETAPA={pagado:'Pago recibido',camino:'En camino',llego:'Llegó a Monterrey',enviado:'Enviado',entregado:'Entregado'};
 const PAQ={dhl:'DHL',fedex:'FedEx',estafeta:'Estafeta',mty:'A domicilio (Monterrey)'};
 const CORREO={pago:'Confirmación de compra',resto:'Pago del resto',camino:'En camino',llego:'Llegó',recordatorio:'Recordatorio de saldo',enviado:'Enviado con guía',entregado:'Entregado'};
@@ -160,7 +160,7 @@ function tarjeta(p){
   return '<div class="card">'+
     '<div class="ped-top"><div><b>'+esc(p.folio)+'</b>'+(p.borrador?'<span class="prueba">PRUEBA</span>':'')+'<small>Pedido: '+esc(fechaHora(p.creado))+'</small></div>'+
       '<span class="estado '+e+'">'+(e==='ok'?'PAGADO COMPLETO':e==='falta'?'FALTA '+money(p.falta):'SIN PAGAR')+'</span></div>'+
-    '<div class="sec"><p class="t">Cliente</p><div class="row"><span>'+esc(p.nombre||'Sin nombre')+'</span><span>'+(tel?'<a href="https://wa.me/52'+esc(tel.slice(-10))+'" target="_blank" rel="noopener">'+esc(p.dir.tel)+'</a>':'')+'</span></div>'+(mail?'<div class="row"><span style="color:var(--muted)">Correo</span><span><a href="mailto:'+esc(mail)+'">'+esc(mail)+'</a></span></div>':'')+'</div>'+
+    '<div class="sec"><p class="t">Cliente</p><div class="row"><span>'+esc(p.nombre||'Sin nombre')+'</span><span>'+(tel?'<a href="https://wa.me/52'+esc(tel.slice(-10))+'" target="_blank" rel="noopener">'+esc(p.dir.tel)+'</a>':'')+'</span></div>'+(mail?'<div class="row"><span style="color:var(--muted)">Correo</span><span><a href="mailto:'+esc(mail)+'">'+esc(mail)+'</a></span></div>':'')+(p.dir?'<div class="row"><span style="color:var(--muted)">Promociones</span><span>'+(p.dir.promo==='1'?'<b style="color:var(--green)">Sí acepta</b>':'No')+'</span></div>':'')+(p.entregaTxt&&!enviado(p)?'<div class="row"><span style="color:var(--muted)">Entrega estimada</span><span style="text-align:right">'+esc(p.entregaTxt)+'</span></div>':'')+'</div>'+
     (p.pagado>0?seguimiento(p):p.intentos.length?sinTerminar(p,tel):'')+
     '<div class="sec"><p class="t">Productos ('+p.items.length+')</p>'+p.items.map(x=>'<div class="it">'+(x.foto?'<img src="'+esc(x.foto)+'" alt="" loading="lazy">':'<img alt="">')+
       '<div><b>'+esc(x.nombre)+'</b><span>'+esc([x.marca,x.color,x.talla?'Talla '+x.talla:'',x.sp==null?'':x.sp?'Sobre pedido':'Entrega inmediata'].filter(Boolean).join(' · '))+'</span></div><em>'+money(x.precio)+'</em></div>').join('')+'</div>'+
