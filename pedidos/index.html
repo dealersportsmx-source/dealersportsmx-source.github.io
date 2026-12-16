@@ -69,6 +69,8 @@ label{display:block;font-size:13px;color:var(--muted);margin-bottom:12px}
 .pago span:first-child{color:var(--muted)}
 .dir{font-size:14px;line-height:1.45;margin:0}
 .acc{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chk{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);margin:0;cursor:pointer}
+label>input,label>select{margin-top:6px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--inv-bg);color:var(--inv-ink);padding:10px 16px;border-radius:999px;font-size:14px;font-weight:600;z-index:50}
 </style>
 </head>
@@ -85,6 +87,7 @@ label{display:block;font-size:13px;color:var(--muted);margin-bottom:12px}
   </form>
 
   <div id="panel" hidden>
+    <div id="avisos"></div>
     <div class="resumen" id="resumen"></div>
     <div class="chips" id="filtros"></div>
     <input id="buscar" placeholder="Buscar por folio, nombre, teléfono o prenda" style="margin-bottom:12px">
@@ -103,8 +106,11 @@ const fechaHora=iso=>{ if(!iso) return ''; const f=new Date(iso); return f.toLoc
 const TARJ={visa:'Visa',master:'Mastercard',amex:'American Express',debvisa:'Visa débito',debmaster:'Mastercard débito',carnet:'Carnet'};
 const TIPO={anticipo:'Anticipo',completo:'Pago completo',resto:'Resto'};
 const ENVIO={m:'Monterrey y área metropolitana (a domicilio)',n:'FedEx o Estafeta (3 a 7 días hábiles)',x:'DHL (1 a 3 días hábiles)'};
-const DIR_K=['tel','cp','col','ciudad','edo','calle','ext','int','ref'];
-let clave=localStorage.getItem('pedidos_clave')||'', pedidos=[], prods=new Map(), filtro='todos';
+const DIR_K=['tel','cp','col','ciudad','edo','calle','ext','int','ref','mail'];
+const ETAPA={pagado:'Pago recibido',camino:'En camino',llego:'Llegó a Monterrey',enviado:'Enviado',entregado:'Entregado'};
+const PAQ={dhl:'DHL',fedex:'FedEx',estafeta:'Estafeta',mty:'A domicilio (Monterrey)'};
+const CORREO={pago:'Confirmación de compra',resto:'Pago del resto',camino:'En camino',llego:'Llegó',recordatorio:'Recordatorio de saldo',enviado:'Enviado con guía',entregado:'Entregado'};
+let clave=localStorage.getItem('pedidos_clave')||'', pedidos=[], prods=new Map(), filtro='todos', config={};
 
 function toast(t){ const d=document.createElement('div'); d.className='toast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(),2200); }
 function copiar(t){ (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Copiado'),()=>{ const a=document.createElement('textarea'); a.value=t; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); toast('Copiado'); }); }
@@ -121,24 +127,41 @@ function leer(p){
 }
 const dirTexto=d=>[[d.calle,d.ext,d.int?'int. '+d.int:''].filter(Boolean).join(' '),d.col,'C.P. '+d.cp,d.ciudad,d.edo].filter(x=>String(x||'').trim()).join(', ')+(d.ref?'. Ref: '+d.ref:'');
 const estadoDe=p=>p.pagado<=0?'no':p.falta>0?'falta':'ok';
+const enviado=p=>['enviado','entregado'].includes(p.etapa);
+const FILTRO={todos:()=>true, envio:p=>p.pagado>0&&!enviado(p), falta:p=>estadoDe(p)==='falta', enviados:enviado, no:p=>estadoDe(p)==='no'};
+
+// avisos: Telegram para ti y correos para el cliente (qué está activo y cómo conectar)
+function pintarAvisos(){
+  const tg=config.telegram, mail=config.correo;
+  $('#avisos').innerHTML=tg&&mail?'':'<div class="card" style="margin-bottom:12px"><p class="t" style="margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--muted)">AVISOS</p>'+
+    '<div class="row"><span>Avisos a tu iPhone (Telegram)</span><b style="color:'+(tg?'var(--green)':'var(--red)')+'">'+(tg?'Activos':'Sin conectar')+'</b></div>'+
+    (!tg&&config.telegramLlave?'<p class="dir" style="color:var(--muted);margin:4px 0 8px">Abre tu bot en Telegram, mándale "hola" y luego pica Conectar.</p><button class="btn sm" id="btnTg">Conectar Telegram</button>':'')+
+    '<div class="row" style="margin-top:8px"><span>Correos a tus clientes</span><b style="color:'+(mail?'var(--green)':'var(--red)')+'">'+(mail?'Activos':'Sin activar')+'</b></div></div>';
+  const b=$('#btnTg'); if(b) b.onclick=async()=>{ b.disabled=true; b.textContent='Conectando…';
+    try{ const r=await fetch(SERVIDOR+'/telegram',{method:'POST',headers:{'X-Clave':clave,'Content-Type':'application/json'},body:JSON.stringify({accion:'conectar'})}); const j=await r.json();
+      if(!r.ok) throw new Error(j.error||'No se pudo conectar'); toast('Listo: revisa tu Telegram'); config.telegram=true; pintarAvisos();
+    }catch(e){ toast(e.message); b.disabled=false; b.textContent='Conectar Telegram'; } };
+}
 
 function pintar(){
   const q=$('#buscar').value.trim().toLowerCase();
   const conDatos=pedidos.map(p=>({...p,...leer(p)}));
-  const cuenta=k=>conDatos.filter(p=>k==='todos'||estadoDe(p)===k).length;
-  $('#filtros').innerHTML=[['todos','Todos'],['falta','Por liquidar'],['ok','Pagados completos'],['no','Sin pagar']].map(([k,t])=>'<button class="chip'+(filtro===k?' on':'')+'" data-f="'+k+'">'+t+' <small>'+cuenta(k)+'</small></button>').join('');
+  const cuenta=k=>conDatos.filter(FILTRO[k]).length;
+  $('#filtros').innerHTML=[['todos','Todos'],['envio','Por enviar'],['falta','Por liquidar'],['enviados','Enviados'],['no','Sin pagar']].map(([k,t])=>'<button class="chip'+(filtro===k?' on':'')+'" data-f="'+k+'">'+t+' <small>'+cuenta(k)+'</small></button>').join('');
   const pagadosTot=conDatos.reduce((a,p)=>a+p.pagado,0), faltaTot=conDatos.filter(p=>p.pagado>0).reduce((a,p)=>a+p.falta,0);
   $('#resumen').innerHTML='<div><b>'+conDatos.filter(p=>p.pagado>0).length+'</b><span>pedidos pagados</span></div><div><b>'+money(pagadosTot)+'</b><span>cobrado (sin comisión)</span></div><div><b>'+money(faltaTot)+'</b><span>por cobrar</span></div>';
-  const vis=conDatos.filter(p=>(filtro==='todos'||estadoDe(p)===filtro)&&(!q||[p.folio,p.nombre,p.dir&&p.dir.tel,...p.items.map(x=>x.nombre+' '+x.marca)].join(' ').toLowerCase().includes(q)));
+  const vis=conDatos.filter(p=>FILTRO[filtro](p)&&(!q||[p.folio,p.nombre,p.dir&&p.dir.tel,p.dir&&p.dir.mail,p.guia,...p.items.map(x=>x.nombre+' '+x.marca)].join(' ').toLowerCase().includes(q)));
   $('#lista').innerHTML=vis.length?vis.map(tarjeta).join(''):'<p class="empty">'+(pedidos.length?'No hay pedidos con ese filtro.':'Todavía no hay pedidos con tarjeta.')+'</p>';
 }
 function tarjeta(p){
-  const e=estadoDe(p), link=TIENDA+(p.borrador?'borrador/':'')+'#pedido='+p.hash, tel=p.dir&&String(p.dir.tel||'').replace(/\D/g,'');
+  const e=estadoDe(p), link=TIENDA+(p.borrador?'borrador/':'')+'#pedido='+p.hash, tel=p.dir&&String(p.dir.tel||'').replace(/\D/g,''), mail=p.dir&&p.dir.mail;
+  const waGuia=tel&&p.guia?'https://wa.me/52'+tel.slice(-10)+'?text='+encodeURIComponent('Hola'+(p.nombre?' '+p.nombre.split(' ')[0]:'')+', tu pedido '+p.folio+' fue enviado por '+(PAQ[p.paq]||'paquetería')+'.\nNúmero de guía: '+p.guia+(p.rastreo?'\nRastréalo aquí: '+p.rastreo:'')+'\n\nGracias por tu compra en DEALER SPORTS MX.'):'';
   const dirCopia=p.dir?[p.nombre,p.dir.tel,dirTexto(p.dir)].filter(Boolean).join('\n'):'';
   return '<div class="card">'+
     '<div class="ped-top"><div><b>'+esc(p.folio)+'</b>'+(p.borrador?'<span class="prueba">PRUEBA</span>':'')+'<small>Pedido: '+esc(fechaHora(p.creado))+'</small></div>'+
       '<span class="estado '+e+'">'+(e==='ok'?'PAGADO COMPLETO':e==='falta'?'FALTA '+money(p.falta):'SIN PAGAR')+'</span></div>'+
-    '<div class="sec"><p class="t">Cliente</p><div class="row"><span>'+esc(p.nombre||'Sin nombre')+'</span><span>'+(tel?'<a href="https://wa.me/52'+esc(tel.slice(-10))+'" target="_blank" rel="noopener">'+esc(p.dir.tel)+'</a>':'')+'</span></div></div>'+
+    '<div class="sec"><p class="t">Cliente</p><div class="row"><span>'+esc(p.nombre||'Sin nombre')+'</span><span>'+(tel?'<a href="https://wa.me/52'+esc(tel.slice(-10))+'" target="_blank" rel="noopener">'+esc(p.dir.tel)+'</a>':'')+'</span></div>'+(mail?'<div class="row"><span style="color:var(--muted)">Correo</span><span><a href="mailto:'+esc(mail)+'">'+esc(mail)+'</a></span></div>':'')+'</div>'+
+    (p.pagado>0?seguimiento(p):'')+
     '<div class="sec"><p class="t">Productos ('+p.items.length+')</p>'+p.items.map(x=>'<div class="it">'+(x.foto?'<img src="'+esc(x.foto)+'" alt="" loading="lazy">':'<img alt="">')+
       '<div><b>'+esc(x.nombre)+'</b><span>'+esc([x.marca,x.color,x.talla?'Talla '+x.talla:'',x.sp==null?'':x.sp?'Sobre pedido':'Entrega inmediata'].filter(Boolean).join(' · '))+'</span></div><em>'+money(x.precio)+'</em></div>').join('')+'</div>'+
     '<div class="sec"><p class="t">Envío</p><div class="row"><span>'+esc(ENVIO[p.ent]||ENVIO.m)+'</span><span>'+(p.envio?money(p.envio):'<b>Gratis</b>')+'</span></div>'+
@@ -154,9 +177,40 @@ function tarjeta(p){
       (p.intentos.length?'<p class="dir" style="color:var(--muted);font-size:12px;margin-top:6px">'+p.intentos.map(x=>'Abrió el pago de '+money(x.cobro)+' ('+(TIPO[x.tipo]||'')+') el '+esc(fechaHora(x.creado))+' y no se completó').join('<br>')+'</p>':'')+'</div>'+
     '<div class="acc"><a class="btn sm" href="'+esc(link)+'" target="_blank" rel="noopener">Ver pedido</a>'+
       (dirCopia?'<button class="btn ghost sm" data-copy="'+esc(dirCopia)+'">Copiar dirección</button>':'')+
-      (tel?'<a class="btn ghost sm" href="https://wa.me/52'+esc(tel.slice(-10))+'" target="_blank" rel="noopener">WhatsApp</a>':'')+
+      (waGuia?'<a class="btn go sm" href="'+esc(waGuia)+'" target="_blank" rel="noopener">Mandar guía por WhatsApp</a>':tel?'<a class="btn ghost sm" href="https://wa.me/52'+esc(tel.slice(-10))+'" target="_blank" rel="noopener">WhatsApp</a>':'')+
       '<button class="btn ghost sm" data-copy="'+esc(link)+'">Copiar link</button></div>'+
   '</div>';
+}
+
+// en qué va el pedido: lo marcas tú y al cliente le llega su correo en cada paso
+function seguimiento(p){
+  const sp=p.items.some(x=>x.sp), pasos=sp?['pagado','camino','llego','enviado','entregado']:['pagado','enviado','entregado'];
+  const act=p.etapa||'pagado', i=Math.max(0,pasos.indexOf(act)), id=esc(p.folio);
+  const cuando=e=>{ const x=(p.historial||[]).filter(y=>y.etapa===e).pop(); return x?fechaHora(x.fecha):''; };
+  const resto=pasos.slice(i+1), paqDef=p.paq||(p.ent==='x'?'dhl':p.ent==='m'?'mty':'fedex');
+  return '<div class="sec"><p class="t">Seguimiento</p>'+
+    pasos.map((e,k)=>'<div class="pago"><span style="'+(k<=i?'color:var(--ink);font-weight:700':'')+'">'+(k<=i?'● ':'○ ')+ETAPA[e]+'</span><span>'+esc(k<=i?cuando(e):'')+'</span></div>').join('')+
+    (p.guia?'<p class="dir" style="margin-top:6px">Guía '+esc(PAQ[p.paq]||'')+': <b>'+esc(p.guia)+'</b>'+(p.rastreo?' · <a href="'+esc(p.rastreo)+'" target="_blank" rel="noopener">Rastrear</a>':'')+'</p>':'')+
+    (resto.length?'<div class="acc" style="margin-top:10px">'+resto.map(e=>e==='enviado'?'<button class="btn sm" data-abrir="'+id+'">Marcar enviado</button>':'<button class="btn ghost sm" data-etapa="'+e+'" data-folio="'+id+'">Marcar: '+ETAPA[e]+'</button>').join('')+'</div>'+
+      (resto.includes('enviado')?'<div id="env-'+id+'" hidden style="margin-top:10px">'+(p.falta>0?'<p class="dir" style="color:var(--red);margin:0 0 8px">Ojo: todavía le falta pagar '+money(p.falta)+'.</p>':'')+
+        '<label>Paquetería<select data-paq="'+id+'">'+Object.entries(PAQ).map(([k,v])=>'<option value="'+k+'"'+(k===paqDef?' selected':'')+'>'+v+'</option>').join('')+'</select></label>'+
+        '<label>Número de guía<input data-guia="'+id+'" placeholder="Ej. 1234567890" autocomplete="off"></label>'+
+        '<button class="btn go full" data-etapa="enviado" data-folio="'+id+'">Guardar guía y avisar al cliente</button></div>':'')+
+      '<label class="chk" style="margin-top:10px"><input type="checkbox" data-avisar="'+id+'" checked> Avisar al cliente por correo</label>':'')+
+    (p.correos&&p.correos.length?'<p class="dir" style="color:var(--muted);font-size:12px;margin-top:8px">Correos: '+p.correos.map(c=>(CORREO[c.tipo]||c.tipo)+(c.ok?' ✓':' ✗ ('+esc(c.motivo||'no enviado')+')')).join(' · ')+'</p>':'')+
+  '</div>';
+}
+async function cambiarEtapa(folio,etapa){
+  const av=document.querySelector('[data-avisar="'+CSS.escape(folio)+'"]'), avisar=!av||av.checked;
+  let guia='', paq='';
+  if(etapa==='enviado'){ paq=(document.querySelector('[data-paq="'+CSS.escape(folio)+'"]')||{}).value||''; guia=((document.querySelector('[data-guia="'+CSS.escape(folio)+'"]')||{}).value||'').trim();
+    if(paq!=='mty'&&!guia){ toast('Escribe el número de guía'); return; } }
+  if(!confirm('¿Marcar el pedido '+folio+' como "'+ETAPA[etapa]+'"'+(avisar?' y avisar al cliente por correo':'')+'?')) return;
+  try{ const r=await fetch(SERVIDOR+'/pedidos/etapa',{method:'POST',headers:{'X-Clave':clave,'Content-Type':'application/json'},body:JSON.stringify({folio,etapa,guia,paq,avisar})}); const j=await r.json();
+    if(!r.ok) throw new Error(j.error||'No se pudo guardar');
+    const k=pedidos.findIndex(x=>x.folio===folio); if(k>=0) pedidos[k]=j.pedido; pintar();
+    toast(!avisar?'Guardado':j.correo&&j.correo.ok?'Guardado. Le avisamos por correo.':'Guardado. Correo no enviado: '+((j.correo&&j.correo.motivo)||'revisa los correos'));
+  }catch(e){ toast(e.message); }
 }
 
 async function cargar(){
@@ -166,7 +220,7 @@ async function cargar(){
     const r=await fetch(SERVIDOR+'/pedidos?dias=365',{headers:{'X-Clave':clave}}); const j=await r.json();
     if(r.status===401){ localStorage.removeItem('pedidos_clave'); clave=''; mostrar(); toast('Clave incorrecta'); return; }
     if(!r.ok) throw new Error(j.error||'Error');
-    pedidos=j.pedidos||[]; pintar();
+    pedidos=j.pedidos||[]; config=j.config||{}; pintarAvisos(); pintar();
   }catch(e){ $('#lista').innerHTML='<p class="empty">No se pudieron cargar los pedidos: '+esc(e.message)+'</p>'; }
 }
 function mostrar(){ $('#login').hidden=!!clave; $('#panel').hidden=!clave; $('#btnAct').hidden=!clave; if(clave) cargar(); }
@@ -174,7 +228,9 @@ $('#login').addEventListener('submit',e=>{ e.preventDefault(); clave=$('#clave')
 $('#salir').addEventListener('click',()=>{ localStorage.removeItem('pedidos_clave'); clave=''; mostrar(); });
 $('#btnAct').addEventListener('click',cargar);
 $('#buscar').addEventListener('input',pintar);
-document.addEventListener('click',e=>{ const f=e.target.closest('[data-f]'); if(f){ filtro=f.dataset.f; pintar(); return; } const c=e.target.closest('[data-copy]'); if(c) copiar(c.dataset.copy); });
+document.addEventListener('click',e=>{ const f=e.target.closest('[data-f]'); if(f){ filtro=f.dataset.f; pintar(); return; }
+  const a=e.target.closest('[data-abrir]'); if(a){ const d=document.getElementById('env-'+a.dataset.abrir); if(d){ d.hidden=!d.hidden; if(!d.hidden){ const g=d.querySelector('[data-guia]'); if(g) g.focus(); } } return; }
+  const s=e.target.closest('[data-etapa]'); if(s){ cambiarEtapa(s.dataset.folio,s.dataset.etapa); return; } const c=e.target.closest('[data-copy]'); if(c) copiar(c.dataset.copy); });
 mostrar();
 if('serviceWorker' in navigator){ window.addEventListener('load',()=>{ navigator.serviceWorker.register('/sw.js').catch(()=>{}); }); }
 </script>
