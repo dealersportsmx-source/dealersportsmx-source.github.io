@@ -1393,6 +1393,9 @@ function destinos(){
   o.push(['acc','Accesorios']);
   [...new Set(MARCAS_TIENDA.concat(productos.map(p=>(p.marca||'').trim()).filter(Boolean)))].forEach(m=>o.push(['m:'+m,'Marca › '+m]));
   coleccionesCat().forEach(([k])=>o.push(['c:'+k,'Colección › '+k.replace('|',' · ')]));
+  // una prenda de entrega inmediata: el banner abre esa prenda directo
+  productos.filter(p=>p.estado==='disponible'&&p.enTienda!==false&&(p.nombre||'').trim()).sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||'','es'))
+    .forEach(p=>o.push(['x:'+p.id,'Prenda › '+(p.marca?p.marca.trim()+' · ':'')+p.nombre.trim()]));
   return o;
 }
 const bnURL=new Map();
