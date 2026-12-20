@@ -1015,7 +1015,7 @@ function renderEstados(){
   const todos=ESTADOS.concat(extras().map(x=>[x.id,x.nombre]));
   $('#estados').innerHTML=todos.map(s=>'<button type="button" class="chip'+(cur.estado===s[0]?' on':'')+'" data-est="'+esc(s[0])+'" aria-pressed="'+(cur.estado===s[0])+'">'+esc(s[1])+'</button>').join('')+
     '<button type="button" class="chip" id="estAdd">+ Otro estado</button>';
-  $('#dropWrap').hidden=B(cur)!=='early'; $('#llegaWrap').hidden=B(cur)!=='camino';
+  $('#dropWrap').hidden=B(cur)!=='early'; $('#llegaWrap').hidden=B(cur)!=='camino'&&B(cur)!=='disponible';
   $('#estExtraOps').hidden=!!ESTADO_TXT[cur.estado];
 }
 function renderComo(){ $('#estComo').innerHTML=COMO.map(c=>'<button type="button" class="chip'+(estComo===c[0]?' on':'')+'" data-como="'+c[0]+'">'+c[1]+'</button>').join(''); }
@@ -1629,7 +1629,7 @@ async function armarTienda(){
     (p.colores||[]).forEach((c0,i)=>{ if(!c0.portada) return; const a=colores[i].fotos, j=a.indexOf('fotos/'+c0.portada+'.jpg'); if(j>0) a.unshift(a.splice(j,1)[0]); });
     const base=precioDe(p), venta=precioVenta(p);
     lista.push({id:p.id,nombre:(p.nombre||'').trim(),marca:(p.marca||'').trim(),coleccion:(p.coleccion||'').trim(),categoria:p.categoria||'',linea:p.linea||'',descripcion:(p.descripcion||'').trim(),
-      estado:B(p),estadoTxt:ESTADO_TXT[p.estado]?'':estTxt(p.estado),dropFecha:B(p)==='early'?(p.dropFecha||''):'',llegaFecha:B(p)==='camino'?(p.llegaFecha||''):'',
+      estado:B(p),estadoTxt:ESTADO_TXT[p.estado]?'':estTxt(p.estado),dropFecha:B(p)==='early'?(p.dropFecha||''):'',llegaFecha:(B(p)==='camino'||B(p)==='disponible')?(p.llegaFecha||''):'',
       precio:venta,precioBase:base,oferta:venta<base,catManual:!!(p.catManual&&p.categoria),destacado:!!p.destacado,masVendido:!!p.masVendido,creado:p.createdAt||0,orden:+p.orden||0,fijo:!!p.fijo,ordenEI:+p.ordenEI||0,fijoEI:!!p.fijoEI,forzar:!!p.forzar,usd:B(p)!=='disponible'?num(p.costoUsd):0,precioNormal:B(p)!=='disponible'?precioCalc(p):0,precioFijo:has(p.precioManual),rebMarca:!!p.rebMarca,coloresNo:p.coloresNo||[],colores});
   }
   // inicio: tus banners (foto, texto y a dónde llevan) y las colecciones que escondiste
