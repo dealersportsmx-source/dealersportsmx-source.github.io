@@ -121,7 +121,8 @@ function leer(p){
   const items=(its||'').split(',').filter(Boolean).map(s=>{ const [id,col,tal,pre]=s.split('~'); const pr=prods.get(id); const color=dec(col);
     const c=pr?((pr.colores||[]).find(x=>x.nombre===color)||(pr.colores||[])[0]||{}):{}; let foto=(c.fotos&&c.fotos[0])||(pr&&pr.fotos&&pr.fotos[0])||'';
     if(foto&&!/^https?:/.test(foto)) foto=TIENDA+foto.replace(/^\.?\//,'');
-    return {id,nombre:pr?(pr.codigo?pr.codigo+' · ':'')+pr.nombre:'Prenda que ya no está en la tienda',marca:pr&&pr.marca||'',color,talla:dec(tal),precio:+pre||0,foto,sp:pr?pr.estado!=='disponible':null,llegaFecha:pr&&pr.llegaFecha||''}; });
+    const stock=pr&&pr.estado==='disponible'?(+((c.tallas||{})[dec(tal)])||0):null;
+    return {id,nombre:pr?(pr.codigo?pr.codigo+' · ':'')+pr.nombre:'Prenda que ya no está en la tienda',n:pr?pr.nombre:'',marca:pr&&pr.marca||'',color,talla:dec(tal),precio:+pre||0,foto,sp:pr?pr.estado!=='disponible':null,llegaFecha:pr&&pr.llegaFecha||'',stock}; });
   const d=dirS?Object.fromEntries(DIR_K.map((k,i)=>[k,dec(dirS.split('~')[i]||'')])):null;
   return {ent:ent||'m',nombre:dec(nom||''),items,dir:d};
 }
@@ -195,11 +196,29 @@ function tarjeta(p){
 
 // pago sin terminar: aceptó que lo contacten sobre este pedido, pero solo UNA vez (después ya no se muestra el botón)
 const contactados=()=>JSON.parse(localStorage.getItem('pedidos_contactados')||'{}');
+// mensaje de cierre (dueño 22-dic): uno para sobre pedido y otro para en camino / entrega inmediata; sin pregunta de cierre, una sola vez
+function msgCierre(p){
+  const {items}=leer(p), nom=p.nombre?' '+p.nombre.split(' ')[0]:'';
+  const fuera=items.filter(x=>x.sp===null||(!x.sp&&x.stock<1));
+  if(fuera.length) return {agotado:fuera.length===1&&fuera[0].sp!==null?'Esa talla ya se agotó ('+fuera[0].n+', talla '+fuera[0].talla+').':'Ya no hay alguna de las prendas de este pedido.'};
+  const lista=items.map(x=>'• '+[x.n,x.color,x.talla?'Talla '+x.talla:''].filter(Boolean).join(' · ')).join('\n');
+  const uno=items.length===1, mp='Si pagas por transferencia, evitas la comisión de Mercado Pago.';
+  let cuerpo;
+  if(items.every(x=>x.sp)){
+    cuerpo='Nuestros productos son 100 % originales y todo lo pedimos directo de Estados Unidos. Puedes apartarlo con el 30 % de anticipo y liquidar cuando llegue; la entrega estimada es de 12 a 15 días. Si pagas por transferencia, evitas la comisión de Mercado Pago en el sitio web.';
+  } else {
+    const hoy=new Date(), camino=items.some(x=>!x.sp&&x.llegaFecha&&new Date(String(x.llegaFecha).slice(0,10)+'T23:59:00')>hoy);
+    const pocas=items.filter(x=>!x.sp&&x.stock<=5).map(x=>(x.stock===1?'Queda solo 1 pieza':'Quedan solo '+x.stock+' piezas')+(uno?'':' de '+x.n)+(x.talla?' en talla '+x.talla:'')+'.');
+    cuerpo=[pocas.join(' '), camino?'Puedes apartar tu pedido con el 30 % por transferencia y liquidar cuando llegue a Monterrey, o pagarlo completo.':'', mp].filter(Boolean).join(' ');
+  }
+  return {msg:'Hola'+nom+', buen día. Te escribe DEALER SPORTS MX.\n\nTu pedido '+p.folio+' quedó pendiente de pago:\n'+lista+'\n\n'+cuerpo+'\n\nCualquier duda, con gusto te ayudo.'};
+}
 function sinTerminar(p,tel){
   const ya=contactados()[p.folio];
-  const msg='Hola'+(p.nombre?' '+p.nombre.split(' ')[0]:'')+', te escribimos de DEALER SPORTS MX. Vimos que no se completó el pago de tu pedido '+p.folio+'. ¿Te podemos ayudar con algo? Si prefieres, también puedes pagar por transferencia.';
+  const {msg,agotado}=msgCierre(p);
   return '<div class="sec"><p class="t">Pago sin terminar</p>'+
     (ya?'<p class="dir">Ya le escribiste ('+esc(fechaHora(ya))+'). Si no contesta, mejor no insistir.</p>':
+      agotado?'<p class="dir" style="color:var(--muted)">'+esc(agotado)+' Mejor no le escribas; puedes marcar el pedido como Cancelado.</p>':
       tel?'<p class="dir" style="color:var(--muted);margin:0 0 8px">Aceptó que lo contacten sobre este pedido. Escríbele una sola vez.</p><a class="btn sm" data-contacto="'+esc(p.folio)+'" href="https://wa.me/52'+esc(tel.slice(-10))+'?text='+encodeURIComponent(msg)+'" target="_blank" rel="noopener">Escribirle por WhatsApp</a>':'<p class="dir" style="color:var(--muted)">No dejó teléfono.</p>')+
   '</div>';
 }
