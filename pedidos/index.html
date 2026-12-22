@@ -121,7 +121,7 @@ function leer(p){
   const items=(its||'').split(',').filter(Boolean).map(s=>{ const [id,col,tal,pre]=s.split('~'); const pr=prods.get(id); const color=dec(col);
     const c=pr?((pr.colores||[]).find(x=>x.nombre===color)||(pr.colores||[])[0]||{}):{}; let foto=(c.fotos&&c.fotos[0])||(pr&&pr.fotos&&pr.fotos[0])||'';
     if(foto&&!/^https?:/.test(foto)) foto=TIENDA+foto.replace(/^\.?\//,'');
-    return {id,nombre:pr?(pr.codigo?pr.codigo+' · ':'')+pr.nombre:'Prenda que ya no está en la tienda',marca:pr&&pr.marca||'',color,talla:dec(tal),precio:+pre||0,foto,sp:pr?pr.estado!=='disponible':null}; });
+    return {id,nombre:pr?(pr.codigo?pr.codigo+' · ':'')+pr.nombre:'Prenda que ya no está en la tienda',marca:pr&&pr.marca||'',color,talla:dec(tal),precio:+pre||0,foto,sp:pr?pr.estado!=='disponible':null,llegaFecha:pr&&pr.llegaFecha||''}; });
   const d=dirS?Object.fromEntries(DIR_K.map((k,i)=>[k,dec(dirS.split('~')[i]||'')])):null;
   return {ent:ent||'m',nombre:dec(nom||''),items,dir:d};
 }
@@ -163,7 +163,7 @@ function tarjeta(p){
     '<div class="sec"><p class="t">Cliente</p><div class="row"><span>'+esc(p.nombre||'Sin nombre')+'</span><span>'+(tel?'<a href="https://wa.me/52'+esc(tel.slice(-10))+'" target="_blank" rel="noopener">'+esc(p.dir.tel)+'</a>':'')+'</span></div>'+(mail?'<div class="row"><span style="color:var(--muted)">Correo</span><span><a href="mailto:'+esc(mail)+'">'+esc(mail)+'</a></span></div>':'')+(p.dir?'<div class="row"><span style="color:var(--muted)">Promociones</span><span>'+(p.dir.promo==='1'?'<b style="color:var(--green)">Sí acepta</b>':'No')+'</span></div>':'')+(p.entregaTxt&&!enviado(p)?'<div class="row"><span style="color:var(--muted)">Entrega estimada</span><span style="text-align:right">'+esc(p.entregaTxt)+'</span></div>':'')+'</div>'+
     (p.pagado>0?seguimiento(p):p.intentos.length?sinTerminar(p,tel):'')+
     '<div class="sec"><p class="t">Productos ('+p.items.length+')</p>'+p.items.map(x=>'<div class="it">'+(x.foto?'<img src="'+esc(x.foto)+'" alt="" loading="lazy">':'<img alt="">')+
-      '<div><b>'+esc(x.nombre)+'</b><span>'+esc([x.marca,x.color,x.talla?'Talla '+x.talla:'',x.sp==null?'':x.sp?'Sobre pedido':'Entrega inmediata'].filter(Boolean).join(' · '))+'</span></div><em>'+money(x.precio)+'</em></div>').join('')+'</div>'+
+      '<div><b>'+esc(x.nombre)+'</b><span>'+esc([x.marca,x.color,x.talla?'Talla '+x.talla:'',x.sp==null?'':x.sp?'Sobre pedido':(x.llegaFecha&&new Date(String(x.llegaFecha).slice(0,10)+'T23:59:00')>new Date()?'En camino · llega aprox. el '+new Date(String(x.llegaFecha).slice(0,10)+'T12:00:00').toLocaleDateString('es-MX',{day:'numeric',month:'long'}):'Entrega inmediata')].filter(Boolean).join(' · '))+'</span></div><em>'+money(x.precio)+'</em></div>').join('')+'</div>'+
     '<div class="sec"><p class="t">Envío</p><div class="row"><span>'+esc(ENVIO[p.ent]||ENVIO.m)+'</span><span>'+(p.envio?money(p.envio):'<b>Gratis</b>')+'</span></div>'+
       (p.dir&&p.dir.cp?'<p class="dir" style="margin-top:6px">'+esc(dirTexto(p.dir))+'</p>':'<p class="dir" style="color:var(--muted)">Sin dirección (entrega por acordar)</p>')+'</div>'+
     '<div class="sec"><p class="t">Cuenta</p>'+
