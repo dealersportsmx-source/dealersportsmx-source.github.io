@@ -217,9 +217,8 @@ function sinTerminar(p,tel){
   const ya=contactados()[p.folio];
   const {msg,agotado}=msgCierre(p);
   return '<div class="sec"><p class="t">Pago sin terminar</p>'+
-    (ya?'<p class="dir">Ya le escribiste ('+esc(fechaHora(ya))+'). Si no contesta, mejor no insistir.</p>':
-      agotado?'<p class="dir" style="color:var(--muted)">'+esc(agotado)+' Mejor no le escribas; puedes marcar el pedido como Cancelado.</p>':
-      tel?'<p class="dir" style="color:var(--muted);margin:0 0 8px">Aceptó que lo contacten sobre este pedido. Escríbele una sola vez.</p><a class="btn sm" data-contacto="'+esc(p.folio)+'" href="https://wa.me/52'+esc(tel.slice(-10))+'?text='+encodeURIComponent(msg)+'" target="_blank" rel="noopener">Escribirle por WhatsApp</a>':'<p class="dir" style="color:var(--muted)">No dejó teléfono.</p>')+
+    (agotado?'<p class="dir" style="color:var(--muted)">'+esc(agotado)+' Mejor no le escribas; puedes marcar el pedido como Cancelado.</p>':
+      tel?'<p class="dir" style="color:var(--muted);margin:0 0 8px">Aceptó que lo contacten sobre este pedido. Escríbele una sola vez.</p><a class="btn sm" data-contacto="'+esc(p.folio)+'" href="https://wa.me/52'+esc(tel.slice(-10))+'?text='+encodeURIComponent(msg)+'" target="_blank" rel="noopener">Escribirle por WhatsApp</a>'+(ya?'<p class="dir" style="color:var(--muted);margin:8px 0 0">Abriste WhatsApp para escribirle el '+esc(fechaHora(ya))+'</p>':''):'<p class="dir" style="color:var(--muted)">No dejó teléfono.</p>')+
   '</div>';
 }
 // en qué va el pedido: lo marcas tú y al cliente le llega su correo en cada paso
