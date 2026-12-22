@@ -128,7 +128,13 @@ function leer(p){
 const dirTexto=d=>[[d.calle,d.ext,d.int?'int. '+d.int:''].filter(Boolean).join(' '),d.col,'C.P. '+d.cp,d.ciudad,d.edo].filter(x=>String(x||'').trim()).join(', ')+(d.ref?'. Ref: '+d.ref:'');
 const estadoDe=p=>p.pagado<=0?'no':p.falta>0?'falta':'ok';
 const enviado=p=>['enviado','entregado'].includes(p.etapa);
-const FILTRO={todos:()=>true, envio:p=>p.pagado>0&&!enviado(p), falta:p=>estadoDe(p)==='falta', enviados:enviado, no:p=>estadoDe(p)==='no'};
+// cancelados (prueba, cancelado o devuelto): no cuentan en totales ni en los filtros; salen solo en "Cancelados".
+// Se guarda en el servidor; si el servidor todavía no tiene esta opción, se guarda en este aparato.
+const MOTIVO={prueba:'Prueba',cancelado:'Cancelado',devuelto:'Devuelto'};
+const cancLocal=()=>JSON.parse(localStorage.getItem('pedidos_cancelados')||'{}');
+const cancDe=p=>p.cancelado!==undefined&&p.cancelado!==null?p.cancelado:(cancLocal()[p.folio]||(p.borrador?{motivo:'prueba',auto:true}:null));
+const activo=p=>!cancDe(p);
+const FILTRO={todos:activo, envio:p=>activo(p)&&p.pagado>0&&!enviado(p), falta:p=>activo(p)&&estadoDe(p)==='falta', enviados:p=>activo(p)&&enviado(p), no:p=>activo(p)&&estadoDe(p)==='no', canc:p=>!activo(p)};
 
 // avisos: Telegram para ti y correos para el cliente (qué está activo y cómo conectar)
 function pintarAvisos(){
@@ -147,9 +153,9 @@ function pintar(){
   const q=$('#buscar').value.trim().toLowerCase();
   const conDatos=pedidos.map(p=>({...p,...leer(p)}));
   const cuenta=k=>conDatos.filter(FILTRO[k]).length;
-  $('#filtros').innerHTML=[['todos','Todos'],['envio','Por enviar'],['falta','Por liquidar'],['enviados','Enviados'],['no','Sin pagar']].map(([k,t])=>'<button class="chip'+(filtro===k?' on':'')+'" data-f="'+k+'">'+t+' <small>'+cuenta(k)+'</small></button>').join('');
-  const pagadosTot=conDatos.reduce((a,p)=>a+p.pagado,0), faltaTot=conDatos.filter(p=>p.pagado>0).reduce((a,p)=>a+p.falta,0);
-  $('#resumen').innerHTML='<div><b>'+conDatos.filter(p=>p.pagado>0).length+'</b><span>pedidos pagados</span></div><div><b>'+money(pagadosTot)+'</b><span>cobrado (sin comisión)</span></div><div><b>'+money(faltaTot)+'</b><span>por cobrar</span></div>';
+  $('#filtros').innerHTML=[['todos','Todos'],['envio','Por enviar'],['falta','Por liquidar'],['enviados','Enviados'],['no','Sin pagar'],['canc','Cancelados']].map(([k,t])=>'<button class="chip'+(filtro===k?' on':'')+'" data-f="'+k+'">'+t+' <small>'+cuenta(k)+'</small></button>').join('');
+  const vivos=conDatos.filter(activo), pagadosTot=vivos.reduce((a,p)=>a+p.pagado,0), faltaTot=vivos.filter(p=>p.pagado>0).reduce((a,p)=>a+p.falta,0);
+  $('#resumen').innerHTML='<div><b>'+vivos.filter(p=>p.pagado>0).length+'</b><span>pedidos pagados</span></div><div><b>'+money(pagadosTot)+'</b><span>cobrado (sin comisión)</span></div><div><b>'+money(faltaTot)+'</b><span>por cobrar</span></div>';
   const vis=conDatos.filter(p=>FILTRO[filtro](p)&&(!q||[p.folio,p.nombre,p.dir&&p.dir.tel,p.dir&&p.dir.mail,p.guia,...p.items.map(x=>x.nombre+' '+x.marca)].join(' ').toLowerCase().includes(q)));
   $('#lista').innerHTML=vis.length?vis.map(tarjeta).join(''):'<p class="empty">'+(pedidos.length?'No hay pedidos con ese filtro.':'Todavía no hay pedidos con tarjeta.')+'</p>';
 }
@@ -157,11 +163,13 @@ function tarjeta(p){
   const e=estadoDe(p), link=TIENDA+(p.borrador?'borrador/':'')+'#pedido='+p.hash, tel=p.dir&&String(p.dir.tel||'').replace(/\D/g,''), mail=p.dir&&p.dir.mail;
   const waGuia=tel&&p.guia?'https://wa.me/52'+tel.slice(-10)+'?text='+encodeURIComponent('Hola'+(p.nombre?' '+p.nombre.split(' ')[0]:'')+', tu pedido '+p.folio+' fue enviado por '+(PAQ[p.paq]||'paquetería')+'.\nNúmero de guía: '+p.guia+(p.rastreo?'\nRastréalo aquí: '+p.rastreo:'')+'\n\nGracias por tu compra en DEALER SPORTS MX.'):'';
   const dirCopia=p.dir?[p.nombre,p.dir.tel,dirTexto(p.dir)].filter(Boolean).join('\n'):'';
-  return '<div class="card">'+
+  const cx=cancDe(p);
+  return '<div class="card"'+(cx?' style="opacity:.75"':'')+'>'+
     '<div class="ped-top"><div><b>'+esc(p.folio)+'</b>'+(p.borrador?'<span class="prueba">PRUEBA</span>':'')+'<small>Pedido: '+esc(fechaHora(p.creado))+'</small></div>'+
-      '<span class="estado '+e+'">'+(e==='ok'?'PAGADO COMPLETO':e==='falta'?'FALTA '+money(p.falta):'SIN PAGAR')+'</span></div>'+
+      (cx?'<span class="estado no">'+esc((MOTIVO[cx.motivo]||'Cancelado').toUpperCase())+'</span>':'<span class="estado '+e+'">'+(e==='ok'?'PAGADO COMPLETO':e==='falta'?'FALTA '+money(p.falta):'SIN PAGAR')+'</span>')+'</div>'+
+    (cx?'<p class="dir" style="color:var(--muted);margin:6px 0 0">No cuenta en tus totales'+(cx.fecha?' · marcado el '+esc(fechaHora(cx.fecha)):'')+'.</p>':'')+
     '<div class="sec"><p class="t">Cliente</p><div class="row"><span>'+esc(p.nombre||'Sin nombre')+'</span><span>'+(tel?'<a href="https://wa.me/52'+esc(tel.slice(-10))+'" target="_blank" rel="noopener">'+esc(p.dir.tel)+'</a>':'')+'</span></div>'+(mail?'<div class="row"><span style="color:var(--muted)">Correo</span><span><a href="mailto:'+esc(mail)+'">'+esc(mail)+'</a></span></div>':'')+(p.dir?'<div class="row"><span style="color:var(--muted)">Promociones</span><span>'+(p.dir.promo==='1'?'<b style="color:var(--green)">Sí acepta</b>':'No')+'</span></div>':'')+(p.entregaTxt&&!enviado(p)?'<div class="row"><span style="color:var(--muted)">Entrega estimada</span><span style="text-align:right">'+esc(p.entregaTxt)+'</span></div>':'')+'</div>'+
-    (p.pagado>0?seguimiento(p):p.intentos.length?sinTerminar(p,tel):'')+
+    (cx?'':p.pagado>0?seguimiento(p):p.intentos.length?sinTerminar(p,tel):'')+
     '<div class="sec"><p class="t">Productos ('+p.items.length+')</p>'+p.items.map(x=>'<div class="it">'+(x.foto?'<img src="'+esc(x.foto)+'" alt="" loading="lazy">':'<img alt="">')+
       '<div><b>'+esc(x.nombre)+'</b><span>'+esc([x.marca,x.color,x.talla?'Talla '+x.talla:'',x.sp==null?'':x.sp?'Sobre pedido':(x.llegaFecha&&new Date(String(x.llegaFecha).slice(0,10)+'T23:59:00')>new Date()?'En camino':'Entrega inmediata')].filter(Boolean).join(' · '))+'</span></div><em>'+money(x.precio)+'</em></div>').join('')+'</div>'+
     '<div class="sec"><p class="t">Envío</p><div class="row"><span>'+esc(ENVIO[p.ent]||ENVIO.m)+'</span><span>'+(p.envio?money(p.envio):'<b>Gratis</b>')+'</span></div>'+
@@ -178,7 +186,10 @@ function tarjeta(p){
     '<div class="acc"><a class="btn sm" href="'+esc(link)+'" target="_blank" rel="noopener">Ver pedido</a>'+
       (dirCopia?'<button class="btn ghost sm" data-copy="'+esc(dirCopia)+'">Copiar dirección</button>':'')+
       (waGuia?'<a class="btn go sm" href="'+esc(waGuia)+'" target="_blank" rel="noopener">Mandar guía por WhatsApp</a>':tel&&p.pagado>0?'<a class="btn ghost sm" href="https://wa.me/52'+esc(tel.slice(-10))+'" target="_blank" rel="noopener">WhatsApp</a>':'')+
-      '<button class="btn ghost sm" data-copy="'+esc(link)+'">Copiar link</button></div>'+
+      '<button class="btn ghost sm" data-copy="'+esc(link)+'">Copiar link</button>'+
+      (cx?(cx.auto?'':'<button class="btn ghost sm" data-canc="'+esc(p.folio)+'" data-motivo="">Reactivar pedido</button>'):'<button class="btn ghost sm" data-abrircanc="'+esc(p.folio)+'">Cancelado / devuelto</button>')+'</div>'+
+    (cx?'':'<div id="canc-'+esc(p.folio)+'" hidden style="margin-top:10px"><p class="dir" style="color:var(--muted);margin:0 0 8px">¿Por qué? Deja de contar en tus totales y ya no se le mandan avisos. Si te equivocas, lo puedes reactivar.</p><div class="acc">'+
+      Object.entries(MOTIVO).map(([k,v])=>'<button class="btn sm" data-canc="'+esc(p.folio)+'" data-motivo="'+k+'">'+v+'</button>').join('')+'</div></div>')+
   '</div>';
 }
 
@@ -223,6 +234,16 @@ async function cambiarEtapa(folio,etapa){
   }catch(e){ toast(e.message); }
 }
 
+async function cancelar(folio,motivo){
+  if(!confirm(motivo?'¿Marcar el pedido '+folio+' como "'+MOTIVO[motivo]+'"? Ya no contará en tus totales.':'¿Reactivar el pedido '+folio+'?')) return;
+  const loc=cancLocal(); let enServidor=false;
+  try{ const r=await fetch(SERVIDOR+'/pedidos/cancelar',{method:'POST',headers:{'X-Clave':clave,'Content-Type':'application/json'},body:JSON.stringify({folio,motivo})});
+    if(r.ok){ const j=await r.json(); const k=pedidos.findIndex(x=>x.folio===folio); if(k>=0) pedidos[k]=j.pedido; enServidor=true; } }catch(e){}
+  if(enServidor) delete loc[folio]; else if(motivo) loc[folio]={motivo,fecha:new Date().toISOString()}; else delete loc[folio];
+  if(!enServidor){ const k=pedidos.findIndex(x=>x.folio===folio); if(k>=0) delete pedidos[k].cancelado; }
+  localStorage.setItem('pedidos_cancelados',JSON.stringify(loc)); pintar();
+  toast(enServidor?'Guardado':'Guardado en este aparato');
+}
 async function cargar(){
   $('#lista').innerHTML='<p class="empty">Cargando pedidos…</p>';
   try{
@@ -241,6 +262,8 @@ $('#buscar').addEventListener('input',pintar);
 document.addEventListener('click',e=>{ const f=e.target.closest('[data-f]'); if(f){ filtro=f.dataset.f; pintar(); return; }
   const a=e.target.closest('[data-abrir]'); if(a){ const d=document.getElementById('env-'+a.dataset.abrir); if(d){ d.hidden=!d.hidden; if(!d.hidden){ const g=d.querySelector('[data-guia]'); if(g) g.focus(); } } return; }
   const s=e.target.closest('[data-etapa]'); if(s){ cambiarEtapa(s.dataset.folio,s.dataset.etapa); return; }
+  const ac=e.target.closest('[data-abrircanc]'); if(ac){ const d=document.getElementById('canc-'+ac.dataset.abrircanc); if(d) d.hidden=!d.hidden; return; }
+  const cn=e.target.closest('[data-canc]'); if(cn){ cancelar(cn.dataset.canc,cn.dataset.motivo); return; }
   const w=e.target.closest('[data-contacto]'); if(w){ const c=contactados(); c[w.dataset.contacto]=new Date().toISOString(); localStorage.setItem('pedidos_contactados',JSON.stringify(c)); setTimeout(pintar,300); return; } const c=e.target.closest('[data-copy]'); if(c) copiar(c.dataset.copy); });
 mostrar();
 if('serviceWorker' in navigator){ window.addEventListener('load',()=>{ navigator.serviceWorker.register('/sw.js').catch(()=>{}); }); }
