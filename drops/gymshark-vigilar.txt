@@ -1,0 +1,4 @@
+# Páginas de Gymshark que el robot vigila además de Coming Soon y New Releases.
+# Una dirección por línea (página de un drop, colaboración o producto). Las líneas con # no cuentan.
+# Ejemplo:
+# https://www.gymshark.com/pages/vengeance

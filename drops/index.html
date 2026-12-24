@@ -175,7 +175,8 @@ async function getJSON(url){
 async function productos(m,fuente,fresco){
   const k=m.id+'|'+fuente, c=CACHE.get(k);
   if(c&&!fresco&&Date.now()-c.t<60000) return c.prods;
-  if(m.archivo){ const j=await getJSON(m.archivo+'?v='+Date.now()); CACHE.set(k,{t:Date.now(),prods:j.products||[],nota:j.nota||''}); return j.products||[]; }
+  if(m.archivo){ const j=await cargarArchivo(m,fresco), ps=(j.products||[]).filter(p=>!fuente||(p.col||[]).includes(fuente));
+    CACHE.set(k,{t:Date.now(),prods:ps,nota:j.nota||''}); return ps; }
   const base=fuente?`${m.dom}/collections/${encodeURIComponent(fuente)}/products.json`:`${m.dom}/products.json`;
   let todos=[];
   for(let p=1;p<=(fuente?6:1);p++){
@@ -185,6 +186,38 @@ async function productos(m,fuente,fresco){
   }
   CACHE.set(k,{t:Date.now(),prods:todos});
   return todos;
+}
+/* Marcas que no dejan leer su tienda (Gymshark): un robot en GitHub revisa sus páginas cada 3 horas y deja todo en su archivo
+   (drops/gymshark.json): Coming Soon con fecha de lanzamiento y acceso anticipado, New Releases, drops pedidos y novedades. */
+const ARCHIVO_COLS={gymshark:[['coming-soon','Coming Soon'],['new-releases','New Releases'],['vigilar','Drops pedidos'],['','Todo']]};
+const ARCH={}, HORAS_AUTO={}; // marca -> {t, j}; 'marca|colección' -> lanzamiento más próximo (ms)
+async function cargarArchivo(m,fresco){
+  const c=ARCH[m.id]; if(c&&!fresco&&Date.now()-c.t<60000) return c.j;
+  const j=await getJSON(m.archivo+'?v='+Date.now()); ARCH[m.id]={t:Date.now(),j};
+  Object.keys(HORAS_AUTO).forEach(k=>{ if(k.startsWith(m.id+'|')) delete HORAS_AUTO[k]; });
+  const ahora=Date.now();
+  (j.products||[]).forEach(p=>{ const ms=Date.parse(p.sale||''); if(!ms||ms<ahora-2*864e5) return;
+    ['',...(p.col||[])].forEach(c=>{ const k=m.id+'|'+c; if(!HORAS_AUTO[k]||ms<HORAS_AUTO[k]) HORAS_AUTO[k]=ms; }); });
+  delete HORAS_AUTO[m.id+'|']; // "Todo" no lleva cuenta regresiva propia
+  return j; }
+const colsArchivo=m=>{ const j=ARCH[m.id]&&ARCH[m.id].j, hay=new Set(((j&&j.colecciones)||[]).filter(c=>c.n>0).map(c=>c.id));
+  return (ARCHIVO_COLS[m.id]||[['','Lanzamientos']]).filter(([h])=>!h||hay.has(h)||(h==='coming-soon'&&j&&j.colecciones)); };
+// al abrir la app y con el monitor: avisa lo nuevo del robot (productos en Coming Soon, lanzamientos y páginas nuevas)
+async function revisarArchivos(){
+  for(const m of DB.marcas){ if(!m.archivo||!ARCHIVO_COLS[m.id]) continue;
+    let j; try{ j=await cargarArchivo(m,true); }catch(e){ continue; }
+    DB.vistosArch=DB.vistosArch||{}; const v=DB.vistosArch[m.id], ps=j.products||[], links=(j.novedades||[]).map(n=>n.url);
+    if(v){ const ya=new Set(v.h), yaL=new Set(v.l);
+      const nuevos=ps.filter(p=>!ya.has(p.handle)), cs=nuevos.filter(p=>(p.col||[]).some(c=>c!=='new-releases'));
+      if(nuevos.length){ DB.monitor.nuevos=DB.monitor.nuevos||{}; DB.monitor.nuevos[m.id]=[...new Set([...(DB.monitor.nuevos[m.id]||[]),...nuevos.map(p=>p.handle)])].slice(-300); }
+      if(cs.length){ const p=cs.slice().sort((a,b)=>String(a.sale||'z').localeCompare(String(b.sale||'z')))[0], ms=Date.parse(p.sale||'');
+        avisar(`${m.nombre}: ${cs.length===1?'va a salir '+p.title:cs.length+' productos por salir'}${ms?' · '+fechaLarga(ms):''}${p.acceso?' · acceso anticipado '+p.acceso.toUpperCase().replace('-',' '):''}`,'#/m/'+m.id+'/coming-soon','Ver'); }
+      else if(nuevos.length) avisar(`${m.nombre}: ${nuevos.length===1?'salió '+nuevos[0].title:'salieron '+nuevos.length+' productos nuevos'}`,'#/m/'+m.id+'/new-releases','Ver');
+      (j.novedades||[]).filter(n=>!yaL.has(n.url)).forEach(n=>avisar(`${m.nombre}: página nueva «${n.t}» (puede ser una colaboración o un drop)`,n.url,'Abrir'));
+    }
+    DB.vistosArch[m.id]={h:ps.map(p=>p.handle),l:links}; guardar();
+  }
+  if(!ruta().length&&$('#modal').hidden) pintar();
 }
 async function colecciones(m){
   let out=[];
@@ -224,18 +257,19 @@ async function fechaColeccion(m,h,cs){ const c=(cs||[]).find(x=>x.handle===h); c
 /* ---------- hora del drop y cuenta regresiva (como Kronex) ----------
    m.horas[handle] = hora en ms que pusiste tú (0 = sin hora). Si no la pusiste, se usa la de DROPS_CONOCIDOS. */
 function horaCruda(m,h){ if(!h) return null; if(m.horas&&h in m.horas) return m.horas[h]||null;
-  const c=DROPS_CONOCIDOS[m.id]&&DROPS_CONOCIDOS[m.id][h]; return c?Date.parse(c.hora):null; }
+  const c=DROPS_CONOCIDOS[m.id]&&DROPS_CONOCIDOS[m.id][h]; return c?Date.parse(c.hora):(HORAS_AUTO[m.id+'|'+h]||null); }
 // una hora que ya pasó hace más de 2 días no cuenta: la marca suele reusar la misma colección (ej. "preview-restock") para el siguiente drop
 function horaDe(m,h){ const ms=horaCruda(m,h); return ms&&!yaSalio(new Date(ms))?ms:null; }
-const tituloDe=(m,h)=>(m.titulos&&m.titulos[h])||(DROPS_CONOCIDOS[m.id]&&DROPS_CONOCIDOS[m.id][h]&&DROPS_CONOCIDOS[m.id][h].t)||String(h||'').replace(/-/g,' ');
+const tituloDe=(m,h)=>(m.titulos&&m.titulos[h])||((ARCHIVO_COLS[m.id]||[]).find(c=>c[0]===h)||[])[1]||(DROPS_CONOCIDOS[m.id]&&DROPS_CONOCIDOS[m.id][h]&&DROPS_CONOCIDOS[m.id][h].t)||String(h||'').replace(/-/g,' ');
 const fechaLarga=ms=>new Date(ms).toLocaleString('es-MX',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
 function cuenta(ms){ let s=Math.floor((ms-Date.now())/1000); if(s<=0) return '¡Ya abrió!';
   const d=Math.floor(s/86400); s%=86400; const h=Math.floor(s/3600); s%=3600; const mi=Math.floor(s/60); s%=60; const z=n=>String(n).padStart(2,'0');
   return (d?d+'d : ':'')+z(h)+'h : '+z(mi)+'m : '+z(s)+'s'; }
 // drops con hora que todavía no pasan (hasta 2 días después), de todas las marcas, el más próximo primero
 function dropsConHora(){ const out=[];
-  for(const m of DB.marcas){ if(m.archivo) continue;
-    for(const h of new Set([...Object.keys(m.horas||{}),...Object.keys(DROPS_CONOCIDOS[m.id]||{})])){ const ms=horaDe(m,h); if(ms&&!yaSalio(new Date(ms))) out.push({m,h,ms,t:tituloDe(m,h)}); } }
+  for(const m of DB.marcas){ if(m.archivo&&!ARCHIVO_COLS[m.id]) continue;
+    const auto=Object.keys(HORAS_AUTO).filter(k=>k.startsWith(m.id+'|')).map(k=>k.slice(m.id.length+1));
+    for(const h of new Set([...Object.keys(m.horas||{}),...Object.keys(DROPS_CONOCIDOS[m.id]||{}),...auto])){ const ms=horaDe(m,h); if(ms&&!yaSalio(new Date(ms))) out.push({m,h,ms,t:tituloDe(m,h)}); } }
   return out.sort((a,b)=>a.ms-b.ms); }
 const aInput=ms=>{ const d=new Date(ms); return new Date(ms-d.getTimezoneOffset()*6e4).toISOString().slice(0,16); };
 function ponerHora(m,h){
@@ -314,11 +348,11 @@ function vistaInicio(){
       <span class="note" style="margin:0">Abre ${esc(fechaLarga(d.ms))}</span></div><span class="cuenta" data-cuenta="${d.ms}">${esc(cuenta(d.ms))}</span></div>`).join('')}</div>
     <h2 style="font-size:18px;margin:0 0 10px">Marcas</h2>`:''; })()}
   <div class="list">${DB.marcas.map(m=>`<div class="card marca" data-m="${esc(m.id)}"><div><b>${esc(m.nombre)}</b>
-    <span>${m.archivo?'Lanzamientos cargados':m.cols.length?esc(m.cols.length+(m.cols.length===1?' colección vigilada':' colecciones vigiladas')):'Toda la tienda'}${nc(m.id)?' · '+nc(m.id)+(nc(m.id)===1?' carrito listo':' carritos listos'):''}${m.codigo?' · código '+esc(m.codigo):''}</span></div><span style="font-size:24px">›</span></div>`).join('')}</div>
-  <p class="note">Gymshark no deja leer su tienda en vivo: solo salen los lanzamientos que te deje cargados y el monitor no la vigila. Puedes agregar cualquier otra tienda Shopify en <b>Ajustes</b>.</p>`;
+    <span>${m.archivo?(ARCHIVO_COLS[m.id]?'La revisa un robot cada 3 horas':'Lanzamientos cargados'):m.cols.length?esc(m.cols.length+(m.cols.length===1?' colección vigilada':' colecciones vigiladas')):'Toda la tienda'}${nc(m.id)?' · '+nc(m.id)+(nc(m.id)===1?' carrito listo':' carritos listos'):''}${m.codigo?' · código '+esc(m.codigo):''}</span></div><span style="font-size:24px">›</span></div>`).join('')}</div>
+  <p class="note">Gymshark no deja leer su tienda desde el teléfono: un robot revisa su página cada 3 horas (Coming Soon, New Releases y páginas nuevas) y te aviso al abrir la app. Puedes agregar cualquier otra tienda Shopify en <b>Ajustes</b>.</p>`;
   document.querySelectorAll('[data-m]').forEach(el=>el.onclick=()=>location.hash='#/m/'+el.dataset.m);
   // tocar un drop: se vigila esa colección y se abre
-  document.querySelectorAll('[data-drop]').forEach(el=>el.onclick=()=>{ const m=marcaDe(el.dataset.drop), h=el.dataset.h; if(!m.cols.includes(h)){ m.cols.unshift(h); guardar(); } location.hash='#/m/'+m.id+'/'+encodeURIComponent(h); });
+  document.querySelectorAll('[data-drop]').forEach(el=>el.onclick=()=>{ const m=marcaDe(el.dataset.drop), h=el.dataset.h; if(!m.archivo&&!m.cols.includes(h)){ m.cols.unshift(h); guardar(); } location.hash='#/m/'+m.id+'/'+encodeURIComponent(h); });
   ligarMonitor();
 }
 
@@ -327,11 +361,15 @@ async function vistaMarca(m,fuente){
   navOn('marcas');
   const quitadas=await quitarVencidas(m); // las que ya salieron (2 días después de su fecha) se quitan solas
   if(quitadas.length){ toast('Quité '+quitadas.join(', ')+': ya salió'); if(fuente&&!m.cols.includes(fuente)) fuente=null; }
-  if(fuente==null) fuente=m.cols[0]||'';
-  const tabs=m.archivo?[['','Lanzamientos']]:[...m.cols.map(h=>[h,tituloDe(m,h)]),['','Todo lo nuevo']];
+  if(m.archivo){ try{ await cargarArchivo(m); }catch(e){} }
+  const arch=m.archivo&&ARCH[m.id]?ARCH[m.id].j:null;
+  if(fuente==null) fuente=m.archivo?((colsArchivo(m).find(([h])=>h&&(HORAS_AUTO[m.id+'|'+h]||((arch&&arch.colecciones)||[]).some(c=>c.id===h&&c.n>0)))||[''])[0]):(m.cols[0]||'');
+  const tabs=m.archivo?colsArchivo(m):[...m.cols.map(h=>[h,tituloDe(m,h)]),['','Todo lo nuevo']];
   $('#app').innerHTML=`<button class="back" onclick="location.hash='#/'">‹ Marcas</button>
   <div class="top"><h1>${esc(m.nombre)}</h1>${m.archivo?'':'<button class="btn ghost sm" id="colBtn">Elegir colecciones</button>'}</div>
-  ${m.archivo?`<p class="note" id="notaArchivo">Esta marca no deja leer su tienda en vivo: aquí salen los lanzamientos que te dejé cargados. El monitor no la vigila; entra a la hora del drop y toca Lanzar.</p>`:''}
+  ${m.archivo?`<p class="note" id="notaArchivo">${ARCHIVO_COLS[m.id]?`${esc(m.nombre)} no deja leer su tienda desde el teléfono: un robot revisa su página cada 3 horas${arch&&arch.actualizado?' (última revisión: '+esc(String(arch.actualizado).replace(' (robot)',''))+')':''}. Arma tu carrito y toca Lanzar a la hora del drop.`:'Esta marca no deja leer su tienda en vivo: aquí salen los lanzamientos que te dejé cargados. Entra a la hora del drop y toca Lanzar.'}</p>`:''}
+  ${arch&&(arch.novedades||[]).length?`<div class="card" style="margin:6px 0 12px"><b>Nuevo en la página de ${esc(m.nombre)}</b><p class="note" style="margin:2px 0 6px">Páginas o colecciones que aparecieron en su portada: pueden ser una colaboración o un drop que viene.</p>
+    ${arch.novedades.slice(0,6).map(n=>`<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><span class="sp">${esc(n.t)} <small style="color:var(--muted)">· ${esc(n.fecha)}</small></span><a class="btn ghost sm" href="${esc(n.url)}" target="_blank" rel="noopener">Abrir ↗</a></div>`).join('')}</div>`:''}
   <div class="row" style="margin-bottom:6px"><label style="flex:1;margin:0">Código de descuento <span style="opacity:.7">(se pone solo al lanzar)</span>
     <input id="codigo" value="${esc(m.codigo||'')}" placeholder="Ej. BLACKFRIDAY" autocomplete="off" autocapitalize="characters"></label></div>
   <div class="chips" id="tabs">${tabs.map(([h,t])=>`<button class="chip ${h===fuente?'on':''}" data-f="${esc(h)}">${esc(t)}</button>`).join('')}</div>
@@ -373,11 +411,14 @@ async function vistaMarca(m,fuente){
   $('#selNinguna').onclick=()=>{ SEL.clear(); dibujar(ps); contarSel(); };
   $('#selMandar').onclick=()=>mandarADisenos(ps.filter(p=>SEL.has(p.handle)),m,fuente,$('#modoD').value);
   // tarjeta del drop (como Kronex): cuándo abre, cuenta regresiva y cuántos productos trae
-  const tarjetaDrop=n=>{ const el=$('#dropCard'); if(!el||!fuente||m.archivo) return; const ms=horaDe(m,fuente);
+  const tarjetaDrop=n=>{ const el=$('#dropCard'); if(!el||!fuente||(m.archivo&&!ARCHIVO_COLS[m.id])) return; const ms=horaDe(m,fuente);
+    if(m.archivo&&fuente==='new-releases'&&!ms){ el.innerHTML=''; return; }
+    const tier=m.archivo&&ps.find(p=>p.acceso&&Date.parse(p.sale||'')>Date.now()-864e5);
     el.innerHTML=`<div class="card dropcard"><div class="row"><div class="sp"><b style="font-size:18px">${esc(tituloDe(m,fuente))}</b>${n!=null?` <span class="note">· ${n} ${n===1?'producto':'productos'}</span>`:''}</div>
       <button class="btn ghost sm" id="hBtn">${ms?'Cambiar hora':'Poner fecha y hora'}</button></div>
       ${ms?`<span class="cuenta" data-cuenta="${ms}">${esc(cuenta(ms))}</span><span class="note">Abre ${esc(fechaLarga(ms))} (hora de Monterrey). Te aviso 10 minutos antes y cuando abra, con la app abierta.</span>`
-        :'<p class="note" style="margin:6px 0 0">¿Cuándo abre este drop? Pon la fecha y la hora y verás la cuenta regresiva.</p>'}</div>`;
+        :(m.archivo&&n===0?'<p class="note" style="margin:6px 0 0">Por ahora no hay nada anunciado. Cuando la marca suba algo aquí, te sale solo y te aviso al abrir la app.</p>':'<p class="note" style="margin:6px 0 0">¿Cuándo abre este drop? Pon la fecha y la hora y verás la cuenta regresiva.</p>')}
+      ${tier?`<p class="warn" style="margin:8px 0 0">Acceso anticipado ${esc(tier.acceso.toUpperCase().replace('-',' '))}: abre una hora antes solo para esas cuentas. Al lanzar, toca "Sign in" en el checkout y entra con tu cuenta.</p>`:''}</div>`;
     $('#hBtn').onclick=()=>ponerHora(m,fuente); };
   tarjetaDrop(null);
   // nombres bonitos de las colecciones (los de la marca) en las pestañas
@@ -625,7 +666,7 @@ function apagarMonitor(){ DB.monitor.on=false; guardar(); clearInterval(TIMER); 
 // una revisión: colecciones vigiladas de cada marca + los productos de tus carritos
 async function vuelta(primera){
   for(const m of DB.marcas){
-    if(m.archivo) continue; // sin datos en vivo (Gymshark)
+    if(m.archivo) continue; // sin datos en vivo (Gymshark): su archivo se revisa aparte, cada 5 minutos
     const enCarrito=DB.carritos.filter(c=>c.marca===m.id&&!c.lanzado&&c.items.length);
     const fuentes=m.cols.length?m.cols.slice():(enCarrito.length?['']:[]);
     if(!fuentes.length&&!enCarrito.length) continue;
@@ -661,12 +702,14 @@ async function vuelta(primera){
     }
     ANTES.set(m.id,vistos); guardar();
   }
+  if(Date.now()-(vuelta.arch||0)>5*6e4){ vuelta.arch=Date.now(); await revisarArchivos(); }
   if(['carritos','avisos'].includes(ruta()[0])&&$('#modal').hidden) pintar();
 }
 document.addEventListener('visibilitychange',async()=>{ if(document.visibilityState==='visible'&&DB.monitor.on&&!WAKE){ try{ WAKE=await navigator.wakeLock.request('screen'); }catch(e){} } });
 
 if(DB.monitor.on){ DB.monitor.on=false; } // al abrir la app el monitor empieza apagado: préndelo tú (así el sonido funciona)
 pintar();
+revisarArchivos().catch(()=>{}); // lo nuevo que dejó el robot de Gymshark (y su cuenta regresiva)
 // al abrir la app: se quitan solas las colecciones vigiladas que ya salieron (2 días después de su fecha)
 (async()=>{ const q=[]; for(const m of DB.marcas){ try{ const t=await quitarVencidas(m); if(t.length) q.push(m.nombre+" ("+t.length+(t.length===1?" colección":" colecciones")+")"); }catch(e){} } if(q.length){ toast("Quité lo que ya salió: "+q.join(", ")); if(!ruta().length) pintar(); } })();
 if('serviceWorker' in navigator){ window.addEventListener('load',()=>{ navigator.serviceWorker.register('/sw.js').catch(()=>{}); }); }
