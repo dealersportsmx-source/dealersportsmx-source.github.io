@@ -580,7 +580,8 @@ async function leerClientes(){
 }
 
 /* ---------- estado ---------- */
-let productos=[], clientes=[], cur=null, curFotos=[], saved=false, dirty=false, saveTimer=null, curColor=null;
+let productos=[], clientes=[], cur=null, curFotos=[], saved=false, dirty=false, saveTimer=null, curColor=null, curBase='';
+const sinTocar=()=>saved&&!dirty&&JSON.stringify(cur)===curBase; // la ficha abierta no tiene cambios tuyos
 let seccion='stock', filtroMarca='', filtroLinea='';
 try{ seccion=sessionStorage.getItem(CFG.db+'_sec')||'stock'; }catch(e){}
 function blankColor(nombre){ return {k:'c'+uid(),nombre:nombre||'',tallas:Object.fromEntries(TALLAS.map(t=>[t,0]))}; }
@@ -792,6 +793,18 @@ function updateBackupWarn(){
   $('#bkWarn').hidden=!(productos.length&&(!last||Date.now()-last>14*864e5));
   $('#bkLast').textContent=last?'Último respaldo: '+new Date(last).toLocaleDateString('es-MX',{day:'numeric',month:'long',year:'numeric'}):'Todavía no has hecho ningún respaldo.';
 }
+// otra pestaña, la extensión o una corrección pudo guardar cambios mientras esta seguía abierta:
+// antes de ordenar, editar o publicar se toma siempre lo último guardado (27-dic-2026: una pestaña vieja deshizo una venta)
+async function alDia(){ try{ const a=await getAll('productos'); if(!a.length&&productos.length) return false; productos=a; return true; }catch(e){ return false; } }
+async function ponerAlDia(){
+  if(!db) return; const antes=JSON.stringify(productos);
+  if(!await alDia()||JSON.stringify(productos)===antes) return;
+  if(cur){ const p=productos.find(x=>x.id===cur.id); if(p&&sinTocar()&&JSON.stringify(p)!==curBase) await abrir(cur.id); return; }
+  if(document.querySelector('#ordLista .mov')) return;
+  await refreshList(); if(!$('#ord').hidden) pintarOrden();
+}
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') ponerAlDia(); });
+window.addEventListener('focus',ponerAlDia);
 async function refreshList(){ await cargarPortadas(); renderStats(); renderTabs(); renderFilters(); renderList(); updateBackupWarn(); }
 function irA(s){ seccion=s; try{ sessionStorage.setItem(CFG.db+'_sec',s); }catch(e){} renderStats(); renderTabs(); renderList(); window.scrollTo(0,0); }
 $('#tabs').addEventListener('click',e=>{ const b=e.target.closest('[data-sec]'); if(b) irA(b.dataset.sec); });
@@ -819,7 +832,7 @@ function pintarSel(){
   const ocultas=n&&productos.filter(p=>sel.has(p.id)).every(p=>{ const m=motivoOculto(p); return m&&m!=='Falta publicar'; });
   $('#selOcultar').disabled=!n; $('#selOcultar').textContent=ocultas?'Volver a mostrar':'Ocultar';
 }
-$('#selOcultar').addEventListener('click',async()=>{
+$('#selOcultar').addEventListener('click',async()=>{ await alDia();
   const ps=productos.filter(p=>sel.has(p.id)); if(!ps.length) return;
   const mostrar=ps.every(p=>{ const m=motivoOculto(p); return m&&m!=='Falta publicar'; });
   for(const p of ps){
@@ -851,6 +864,7 @@ function pintarOrden(){
 }
 // guarda el orden tal como se ve: la que soltaste y todas las de arriba (y cualquier fijada) quedan fijas
 async function guardarOrden(fila){
+  await alDia();
   const {f,o}=ordK(), filas=[...document.querySelectorAll('#ordLista .ord-r')], ps=filas.map(r=>productos.find(x=>x.id===r.dataset.id));
   let hasta=filas.indexOf(fila); ps.forEach((p,i)=>{ if(p&&p[f]) hasta=Math.max(hasta,i); });
   for(let i=0;i<ps.length;i++){ const p=ps[i]; if(!p) continue; const fijo=i<=hasta;
@@ -858,7 +872,7 @@ async function guardarOrden(fila){
   toast('Orden guardado. Toca Publicar tienda para verlo.');
 }
 // la que quitas de "Fijada" regresa al orden automático
-$('#ordLista').addEventListener('click',async e=>{ const b=e.target.closest('[data-suelta]'); if(!b) return; const p=productos.find(x=>x.id===b.closest('.ord-r').dataset.id); if(!p) return;
+$('#ordLista').addEventListener('click',async e=>{ const b=e.target.closest('[data-suelta]'); if(!b) return; await alDia(); const p=productos.find(x=>x.id===b.closest('.ord-r').dataset.id); if(!p) return;
   p[ordK().f]=false; await put('productos',p); pintarOrden(); toast('Regresó al orden automático. Toca Publicar tienda para verlo.'); });
 $('#btnOrden').addEventListener('click',()=>{ pintarOrden(); $('#ord').hidden=false; document.body.style.overflow='hidden'; });
 $('#ordCerrar').addEventListener('click',()=>{ $('#ord').hidden=true; document.body.style.overflow=''; });
@@ -875,7 +889,7 @@ $('#ordLista').addEventListener('pointerdown',e=>{
     await guardarOrden(fila); pintarOrden(); };
   document.addEventListener('pointermove',mover); document.addEventListener('pointerup',soltar); document.addEventListener('pointercancel',soltar);
 });
-$('#selMv').addEventListener('click',async()=>{
+$('#selMv').addEventListener('click',async()=>{ await alDia();
   const ps=productos.filter(p=>sel.has(p.id)); if(!ps.length) return;
   const poner=!ps.every(p=>p.masVendido);
   for(const p of ps){ p.masVendido=poner; p.updatedAt=Date.now(); await put('productos',p); }
@@ -904,8 +918,9 @@ $('#selDel').addEventListener('click',async()=>{
 const sheet=$('#sheet');
 function setSave(s,t){ const el=$('#saveState'); el.dataset.s=s; el.textContent=t; }
 async function abrir(id){
+  await alDia();
   const p=productos.find(x=>x.id===id); if(!p) return;
-  cur=JSON.parse(JSON.stringify(p)); saved=true; dirty=false;
+  cur=JSON.parse(JSON.stringify(p)); curBase=JSON.stringify(cur); saved=true; dirty=false;
   curFotos=await fotosDe(id).catch(()=>[]); curColor=(cur.colores[0]||{}).k;
   clientes=await leerClientes();
   mostrar(); setSave('ok','Guardado');
@@ -946,13 +961,13 @@ function vacio(p){ return !(p.nombre||'').trim()&&!has(p.costoUsd)&&!curFotos.le
 function cambio(){ dirty=true; cur.updatedAt=Date.now(); setSave('pending','Guardando…'); clearTimeout(saveTimer); saveTimer=setTimeout(()=>guardar(false),500); }
 async function guardar(force){
   clearTimeout(saveTimer);
-  if(!cur||(!dirty&&!force)) return;
+  if(!cur||(!dirty&&!force)||sinTocar()) return;
   if(!saved&&vacio(cur)){ if(force) setSave('',''); return; }
   dirty=false;
   try{
     cur.precio=precioVenta(cur);
     const data=JSON.parse(JSON.stringify(cur));
-    await put('productos',data); saved=true; askPersist();
+    await put('productos',data); saved=true; curBase=JSON.stringify(data); askPersist();
     const i=productos.findIndex(p=>p.id===data.id); if(i<0) productos.push(data); else productos[i]=data;
     setSave('ok','Guardado');
   }catch(e){ dirty=true; setSave('err','No se pudo guardar'); }
@@ -1045,7 +1060,7 @@ $('#estRen').addEventListener('click',()=>{ const x=extras().find(x=>x.id===cur.
 $('#estDelX').addEventListener('click',async()=>{
   const x=extras().find(x=>x.id===cur.estado); if(!x) return;
   if(!confirm('¿Quitar “'+x.nombre+'” de la lista? Los productos que lo tengan pasarán a “'+ESTADO_TXT[x.como]+'”.')) return;
-  AJ.extras=extras().filter(y=>y.id!==x.id); guardarAjustes();
+  AJ.extras=extras().filter(y=>y.id!==x.id); guardarAjustes(); await alDia();
   for(const p of productos){ if(p.estado===x.id){ p.estado=x.como; try{ await put('productos',p); }catch(e){} } }
   cur.estado=x.como; renderEstados(); cambio(); toast('Estado quitado');
 });
@@ -1497,7 +1512,7 @@ $('#btnAjustes').addEventListener('click',abrirAj);
 $('#bkWarn').addEventListener('click',abrirAj);
 $('#ajClose').addEventListener('click',()=>{ $('#aj').hidden=true; });
 $('#aj').addEventListener('click',e=>{ if(e.target.id==='aj') $('#aj').hidden=true; });
-$('#ajGuardar').addEventListener('click',async()=>{
+$('#ajGuardar').addEventListener('click',async()=>{ await alDia();
   // recalcula y guarda el precio de todos los productos con los números del Cotizador
   // solo Sobre pedido y Preventa: Entrega inmediata queda fija
   for(const p of productos){ if(B(p)==='disponible') continue; const nv=precioVenta(p); if(nv!==p.precio){ p.precio=nv; try{ await put('productos',p); }catch(e){} } }
@@ -1520,7 +1535,7 @@ function gruposRepetidos(){
   porLiga.forEach(s=>{ const ps=[...s].filter(p=>!yaEn.has(p.id)); if(ps.length>1){ ps.forEach(p=>yaEn.add(p.id)); grupos.push(ps); } });
   return grupos;
 }
-$('#ajJuntar').addEventListener('click',async()=>{
+$('#ajJuntar').addEventListener('click',async()=>{ await alDia();
   const gs=gruposRepetidos();
   if(!gs.length){ toast('No hay prendas repetidas'); return; }
   const b=$('#ajJuntar'); b.disabled=true; b.textContent='Juntando…';
@@ -1657,6 +1672,7 @@ $('#btnPublicar').addEventListener('click',async()=>{
   if(!GH.user||!GH.repo||!GH.token){ estado('Llena tu usuario, el repositorio y tu llave de GitHub.'); return; }
   const btn=$('#btnPublicar'); btn.disabled=true; btn.textContent='Publicando…';
   try{
+    await guardar(); if(!await alDia()) throw new Error('No se pudo leer lo guardado'); refreshList(); // se publica lo último guardado, no lo que recordaba esta pestaña
     // Si GitHub rechaza porque alguien guardó al mismo tiempo (el robot de tallas u otra publicación),
     // se vuelve a intentar solo, sobre lo más nuevo. Las fotos ya subidas no se vuelven a subir.
     const subidas=new Map(); let datos;
