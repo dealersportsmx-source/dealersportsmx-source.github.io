@@ -857,7 +857,8 @@ const enOrdLinea=p=>!p.linea||p.linea==='unisex'||p.linea===ordLinea;
 function ordMarcas(){ const m=new Map(); productos.forEach(p=>{ const n=(p.marca||'').trim(), k=PRECIOS.norm(n); if(n&&(!m.has(k)||/^[A-Z]/.test(n))) m.set(k,n); }); return [...m.values()].sort((a,b)=>a.localeCompare(b,'es')); }
 // en qué campos se guarda el orden: el de la marca o el de Entrega inmediata
 const ordK=()=>ordMarca===ORD_EI?{f:'fijoEI',o:'ordenEI'}:{f:'fijo',o:'orden'};
-function ordCmp(a,b){ const {f,o}=ordK(); if(!!a[f]!==!!b[f]) return a[f]?-1:1; return a[f]?(+a[o]||0)-(+b[o]||0):(b.createdAt||0)-(a.createdAt||0); }
+const vaAlFinal=p=>ordMarca!==ORD_EI&&!!p.alFinal; // "Mandar al final": sale hasta abajo de su marca
+function ordCmp(a,b){ const {f,o}=ordK(); if(vaAlFinal(a)!==vaAlFinal(b)) return vaAlFinal(a)?1:-1; if(!!a[f]!==!!b[f]) return a[f]?-1:1; return a[f]?(+a[o]||0)-(+b[o]||0):(b.createdAt||0)-(a.createdAt||0); }
 function pintarOrden(){
   const ms=ordMarcas(); if(ordMarca!==ORD_EI&&!ms.includes(ordMarca)) ordMarca=ms.includes(filtroMarca)?filtroMarca:(ms.find(m=>/youngla/i.test(m))||ms[0]||'');
   $('#ordMarcas').innerHTML=[[ORD_EI,'Entrega inmediata']].concat(ms.map(m=>[m,m])).map(([k,t])=>'<button type="button" class="chip'+(k===ordMarca?' on':'')+'" data-om="'+esc(k)+'" style="flex:none">'+esc(t)+'</button>').join('');
@@ -865,17 +866,19 @@ function pintarOrden(){
   const todas=productos.filter(p=>visible(p)&&(ei?B(p)==='disponible':PRECIOS.norm(p.marca)===PRECIOS.norm(ordMarca)));
   const dos=todas.some(p=>p.linea==='hombre')&&todas.some(p=>p.linea==='mujer'), rows=(dos?todas.filter(enOrdLinea):todas).sort(ordCmp);
   $('#ordLineas').hidden=!dos; $('#ordLineas').innerHTML=dos?LINEAS.slice(0,2).map(([k,t])=>'<button type="button" class="chip'+(k===ordLinea?' on':'')+'" data-ol="'+k+'" style="flex:none">'+t+' ('+todas.filter(p=>!p.linea||p.linea==='unisex'||p.linea===k).length+')</button>').join(''):'';
-  $('#ordLista').innerHTML=rows.map(p=>{ const u=p.portada&&thumbURL.get(p.portada); return '<div class="ord-r" data-id="'+esc(p.id)+'"><div class="asa" aria-label="Arrastrar">≡</div><div class="th">'+(u?'<img src="'+u+'" alt="" draggable="false">':'Sin foto')+'</div><div style="min-width:0"><b>'+esc(p.nombre)+'</b><small>'+esc(ei?(p.marca||''):estTxt(p.estado))+'</small>'+(p[f]?'<button type="button" class="chip" data-suelta style="display:block;margin-top:4px">Fijada · quitar</button>':'')+'</div></div>'; }).join('')||'<p class="empty">'+(ei?'No tienes prendas visibles en Entrega inmediata.':'Esta marca no tiene prendas visibles.')+'</p>';
+  $('#ordLista').innerHTML=rows.map(p=>{ const u=p.portada&&thumbURL.get(p.portada); return '<div class="ord-r" data-id="'+esc(p.id)+'"><div class="asa" aria-label="Arrastrar">≡</div><div class="th">'+(u?'<img src="'+u+'" alt="" draggable="false">':'Sin foto')+'</div><div style="min-width:0"><b>'+esc(p.nombre)+'</b><small>'+esc(ei?(p.marca||''):estTxt(p.estado))+'</small>'+(p[f]?'<button type="button" class="chip" data-suelta style="display:block;margin-top:4px">Fijada · quitar</button>':'')+(ei?'':'<button type="button" class="chip" data-alfinal style="display:block;margin-top:4px">'+(p.alFinal?'Al final · quitar':'Mandar al final')+'</button>')+'</div></div>'; }).join('')||'<p class="empty">'+(ei?'No tienes prendas visibles en Entrega inmediata.':'Esta marca no tiene prendas visibles.')+'</p>';
 }
 // guarda el orden tal como se ve: la que soltaste y todas las de arriba (y cualquier fijada) quedan fijas
 async function guardarOrden(fila){
   await alDia();
   const {f,o}=ordK(), filas=[...document.querySelectorAll('#ordLista .ord-r')], ps=filas.map(r=>productos.find(x=>x.id===r.dataset.id));
   let hasta=filas.indexOf(fila); ps.forEach((p,i)=>{ if(p&&p[f]) hasta=Math.max(hasta,i); });
-  for(let i=0;i<ps.length;i++){ const p=ps[i]; if(!p) continue; const fijo=i<=hasta;
-    if(p[o]!==i+1||!!p[f]!==fijo){ p[o]=i+1; p[f]=fijo; await put('productos',p); } }
+  for(let i=0;i<ps.length;i++){ const p=ps[i]; if(!p) continue; const mia=filas[i]===fila, sube=mia&&vaAlFinal(p), fijo=i<=hasta&&(mia||!vaAlFinal(p));
+    if(p[o]!==i+1||!!p[f]!==fijo||sube){ p[o]=i+1; p[f]=fijo; if(sube) p.alFinal=false; await put('productos',p); } }
   toast('Orden guardado. Toca Publicar tienda para verlo.');
 }
+$('#ordLista').addEventListener('click',async e=>{ const b=e.target.closest('[data-alfinal]'); if(!b) return; await alDia(); const p=productos.find(x=>x.id===b.closest('.ord-r').dataset.id); if(!p) return;
+  p.alFinal=!p.alFinal; if(p.alFinal) p.fijo=false; await put('productos',p); pintarOrden(); toast((p.alFinal?'Mandada al final':'Regresó al orden automático')+'. Toca Publicar tienda para verlo.'); });
 // la que quitas de "Fijada" regresa al orden automático
 $('#ordLista').addEventListener('click',async e=>{ const b=e.target.closest('[data-suelta]'); if(!b) return; await alDia(); const p=productos.find(x=>x.id===b.closest('.ord-r').dataset.id); if(!p) return;
   p[ordK().f]=false; await put('productos',p); pintarOrden(); toast('Regresó al orden automático. Toca Publicar tienda para verlo.'); });
@@ -1096,8 +1099,9 @@ $('#rebMarca').addEventListener('change',e=>{ if(!cur) return; cur.rebMarca=e.ta
 
 /* colores */
 function renderColores(){
-  $('#colores').innerHTML=cur.colores.map(c=>'<button type="button" class="chip'+(c.k===curColor?' on':'')+'" data-color="'+c.k+'">'+esc(c.nombre||'Sin color')+'</button>').join('')+
+  $('#colores').innerHTML=cur.colores.map(c=>'<button type="button" class="chip'+(c.k===curColor?' on':'')+'" data-color="'+c.k+'">'+esc(c.nombre||'Sin color')+(c.k===cur.principal?' · principal':'')+'</button>').join('')+
     '<button type="button" class="chip" id="addColor">+ Color</button>'+
+    (cur.colores.length>1&&curColor!==cur.principal?'<button type="button" class="x" id="prinColor" style="color:var(--blue)">Poner como color principal</button>':'')+
     '<button type="button" class="x" id="renColor" style="color:var(--blue)">Nombre del color</button>'+
     (cur.colores.length>1?'<button type="button" class="x" id="delColor">Quitar color</button>':'');
 }
@@ -1107,6 +1111,18 @@ $('#colores').addEventListener('click',async e=>{
   if(e.target.id==='addColor'){
     const n=(prompt('Nombre del color (ej. Negro, Vino)')||'').trim(); if(!n) return;
     const nc=blankColor(n); cur.colores.push(nc); curColor=nc.k; renderColores(); renderFotos(); renderTallas(); renderGente(); cambio(); return;
+  }
+  // color principal: es el primero que ve el cliente en la tienda, aunque el robot encuentre colores nuevos
+  if(e.target.id==='prinColor'){
+    const col=cur.colores.find(x=>x.k===curColor), antes=cur.colores[0]; if(!col) return;
+    if(col!==antes){
+      // las fotos sin color cuentan como del primero: se quedan con el color que tenían
+      for(const f of curFotos.filter(f=>!cur.colores.some(c=>c.k===f.colorK))){ f.colorK=antes.k; await put('fotos',f).catch(()=>{}); }
+      if(!antes.portada&&curFotos.some(f=>f.id===cur.portada&&f.colorK===antes.k)) antes.portada=cur.portada;
+      cur.colores=[col].concat(cur.colores.filter(c=>c!==col));
+      const suyas=curFotos.filter(f=>f.colorK===col.k).sort((a,b)=>(a.fecha||0)-(b.fecha||0)), pf=suyas.find(f=>f.id===col.portada)||suyas[0]; if(pf) cur.portada=pf.id;
+    }
+    cur.principal=col.k; renderColores(); renderFotos(); renderTallas(); cambio(); toast('Color principal: '+(col.nombre||'Sin color')+'. Toca Publicar tienda para verlo.'); return;
   }
   if(e.target.id==='renColor'){
     const col=cur.colores.find(x=>x.k===curColor); if(!col) return;
@@ -1119,7 +1135,7 @@ $('#colores').addEventListener('click',async e=>{
     if(col.nombre) cur.coloresNo=[...new Set((cur.coloresNo||[]).concat(col.nombre))]; // el robot no lo vuelve a agregar
     for(const f of curFotos.filter(f=>f.colorK===col.k)){ try{ await delFoto(f.id); }catch(err){} }
     curFotos=curFotos.filter(f=>f.colorK!==col.k);
-    cur.colores=cur.colores.filter(x=>x.k!==col.k); curColor=cur.colores[0].k;
+    cur.colores=cur.colores.filter(x=>x.k!==col.k); curColor=cur.colores[0].k; if(cur.principal===col.k) cur.principal='';
     if(cur.portada&&!curFotos.some(f=>f.id===cur.portada)) cur.portada=curFotos[0]?curFotos[0].id:null;
     renderColores(); renderFotos(); renderTallas(); renderGente(); cambio();
   }
@@ -1651,7 +1667,7 @@ async function armarTienda(){
     const base=precioDe(p), venta=precioVenta(p);
     lista.push({id:p.id,nombre:(p.nombre||'').trim(),marca:(p.marca||'').trim(),coleccion:(p.coleccion||'').trim(),categoria:p.categoria||'',linea:p.linea||'',descripcion:(p.descripcion||'').trim(),
       estado:B(p),estadoTxt:ESTADO_TXT[p.estado]?'':estTxt(p.estado),dropFecha:B(p)==='early'?(p.dropFecha||''):'',llegaFecha:(B(p)==='camino'||B(p)==='disponible')?(p.llegaFecha||''):'',
-      precio:venta,precioBase:base,oferta:venta<base,catManual:!!(p.catManual&&p.categoria),destacado:!!p.destacado,masVendido:!!p.masVendido,creado:p.createdAt||0,orden:+p.orden||0,fijo:!!p.fijo,ordenEI:+p.ordenEI||0,fijoEI:!!p.fijoEI,forzar:!!p.forzar,usd:B(p)!=='disponible'?num(p.costoUsd):0,precioNormal:B(p)!=='disponible'?precioCalc(p):0,precioFijo:has(p.precioManual),rebMarca:!!p.rebMarca,coloresNo:p.coloresNo||[],colores});
+      precio:venta,precioBase:base,oferta:venta<base,catManual:!!(p.catManual&&p.categoria),destacado:!!p.destacado,principal:p.principal||'',alFinal:!!p.alFinal,masVendido:!!p.masVendido,creado:p.createdAt||0,orden:+p.orden||0,fijo:!!p.fijo,ordenEI:+p.ordenEI||0,fijoEI:!!p.fijoEI,forzar:!!p.forzar,usd:B(p)!=='disponible'?num(p.costoUsd):0,precioNormal:B(p)!=='disponible'?precioCalc(p):0,precioFijo:has(p.precioManual),rebMarca:!!p.rebMarca,coloresNo:p.coloresNo||[],colores});
   }
   // inicio: tus banners (foto, texto y a dónde llevan) y las colecciones que escondiste
   const ini=inicioAJ(), banners=[];
