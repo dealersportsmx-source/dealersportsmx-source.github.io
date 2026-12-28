@@ -1688,6 +1688,7 @@ function estado(t){ $('#pubStatus').textContent=t; }
 const BORR=/borrador/.test(location.pathname);
 if(BORR) document.body.insertAdjacentHTML('afterbegin','<div style="background:#ffd400;color:#000;text-align:center;font-weight:700;padding:6px 10px;font-size:13px">BORRADOR · lo que cambies sí se guarda en tus prendas, pero desde aquí no se publica la tienda</div>');
 $('#btnPublicar').addEventListener('click',async()=>{
+  if(hayNueva){ toast('Hay una versión nueva del Catálogo. Se recarga y tocas Publicar tienda otra vez.'); setTimeout(()=>location.reload(),2500); return; }
   if(CFG.demo) return;
   if(BORR){ estado('Este es el borrador: desde aquí no se publica. Cuando me des el OK, publicas desde tu Catálogo de siempre.'); return; }
   leerGH();
@@ -1822,6 +1823,11 @@ async function cerrarPreventas(){
     if(ids.length){ irA('todos'); modoSel(true); ids.forEach(id=>sel.add(id)); renderList(); pintarSel(); toast((ids.length===1?'1 prenda marcada':ids.length+' prendas marcadas')+'. Revisa y dale Eliminar.'); }
     else toast('Esas prendas ya no están en tu Catálogo'); }
 })();
+// versión nueva del Catálogo: esta ventana se recarga sola en cuanto no estés editando ni publicando
+let hayNueva=false;
+const recargarSiPuedo=()=>{ if(hayNueva&&!cur&&!$('#btnPublicar').disabled&&$("#ord").hidden&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")) location.reload(); };
+if('serviceWorker' in navigator){ navigator.serviceWorker.addEventListener('message',e=>{ if(!e.data||e.data.tipo!=='version-nueva') return; if(e.ports[0]) e.ports[0].postMessage('ok');
+  if(performance.now()<20000) return; hayNueva=true; recargarSiPuedo(); setInterval(recargarSiPuedo,5000); }); }
 })();
 </script>
 <script>
