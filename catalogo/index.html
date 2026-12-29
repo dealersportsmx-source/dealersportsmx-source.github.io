@@ -634,6 +634,25 @@ let DOLAR_HOY=0;
 function pintarDolar(){ const mi=num(PRECIOS.tiendaCfg().tc), el=$('#dolarHoy'); if(!el) return; if(!DOLAR_HOY||!mi){ el.hidden=true; return; }
   const dif=Math.abs(DOLAR_HOY-mi)/mi*100; el.hidden=false; el.textContent='Hoy $'+DOLAR_HOY.toFixed(2)+(dif>2?' · ⚠️ '+dif.toFixed(1)+'% de diferencia con el tuyo; tú decides si recalculas':''); el.style.color=dif>2?'var(--warn)':''; el.style.fontWeight=dif>2?'600':''; }
 async function cargarDolar(){ try{ const r=await fetch('https://open.er-api.com/v6/latest/USD',{cache:'no-store'}); if(r.ok){ const j=await r.json(); DOLAR_HOY=+(j.rates||{}).MXN||0; } }catch(e){} pintarDolar(); }
+/* Ventas con tarjeta: el servidor de pagos ya las resta de la tienda; aquí se bajan una sola vez de tus piezas.
+   Cada venta trae un número (v) que se guarda en la prenda (vt) junto con la pieza ya descontada: así nunca se baja dos veces.
+   n = 1 vendida, -1 regresó por un pedido cancelado. Si no alcanzan tus piezas, no se toca y te toca revisarla. */
+const PAGOS_URL='https://dealer-pagos.8szjvm8znm.workers.dev';
+async function descontarVentas(){
+  if(CFG.demo||!db) return 0;
+  const j=await fetch(PAGOS_URL+'/existencias',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null); if(!j||!Array.isArray(j.ventas)) return 0;
+  await alDia(); let total=0;
+  for(const p of productos){ if(B(p)!=='disponible'||(cur&&cur.id===p.id)) continue; // la ficha abierta se deja para la siguiente vez
+    const mias=j.ventas.filter(v=>v.id===p.id&&!(p.vt||[]).includes(v.v)); if(!mias.length) continue;
+    const grupos=new Map(); mias.forEach(v=>{ const k=v.c+'|'+v.t; if(!grupos.has(k)) grupos.set(k,[]); grupos.get(k).push(v); });
+    let cambio=false;
+    for(const vs of grupos.values()){ const c=(p.colores||[]).find(x=>(x.nombre||'')===vs[0].c); if(!c||!c.tallas||!(vs[0].t in c.tallas)) continue;
+      const n=vs.reduce((a,v)=>a+(+v.n||0),0), q=num(c.tallas[vs[0].t])-n; if(q<0) continue;
+      c.tallas[vs[0].t]=q; p.vt=(p.vt||[]).concat(vs.map(v=>v.v)); total+=n; cambio=true; }
+    if(cambio) await put('productos',p); }
+  if(total>0) toast(total===1?'Se descontó 1 pieza vendida con tarjeta':'Se descontaron '+total+' piezas vendidas con tarjeta');
+  return total;
+}
 async function cargarVivo(){
   const leer=u=>fetch(u+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
   const [d,n,rep,sx]=await Promise.all([leer(TIENDA_URL+'datos.json'),leer(TIENDA_URL+'no-existen.json'),leer(TIENDA_URL+'reporte.json'),leer(TIENDA_URL+'sincro.json')]);
@@ -643,6 +662,7 @@ async function cargarVivo(){
   // la primera vez: la entrega inmediata se queda con el precio que hoy tiene publicado
   if(d) for(const p of productos){ if(B(p)!=='disponible'||num(p.precioEI)>0) continue; const v=VIVO.get(p.id), x=(v&&num(v.precioBase))||PRECIOS.precioProducto(p,PRECIOS.tiendaCfg()); if(x>0){ p.precioEI=x; await put('productos',p).catch(()=>{}); } }
   await aplicarArreglos().catch(()=>{});
+  if(await descontarVentas().catch(()=>0)) renderStats();
   renderTabs(); renderFilters(); renderList();
 }
 /* Arreglos que preparo yo (arreglos.json en la tienda), una sola vez por versión:
@@ -1667,7 +1687,7 @@ async function armarTienda(){
     const base=precioDe(p), venta=precioVenta(p);
     lista.push({id:p.id,nombre:(p.nombre||'').trim(),marca:(p.marca||'').trim(),coleccion:(p.coleccion||'').trim(),categoria:p.categoria||'',linea:p.linea||'',descripcion:(p.descripcion||'').trim(),
       estado:B(p),estadoTxt:ESTADO_TXT[p.estado]?'':estTxt(p.estado),dropFecha:B(p)==='early'?(p.dropFecha||''):'',llegaFecha:(B(p)==='camino'||B(p)==='disponible')?(p.llegaFecha||''):'',
-      precio:venta,precioBase:base,oferta:venta<base,catManual:!!(p.catManual&&p.categoria),destacado:!!p.destacado,principal:p.principal||'',alFinal:!!p.alFinal,masVendido:!!p.masVendido,creado:p.createdAt||0,orden:+p.orden||0,fijo:!!p.fijo,ordenEI:+p.ordenEI||0,fijoEI:!!p.fijoEI,forzar:!!p.forzar,usd:B(p)!=='disponible'?num(p.costoUsd):0,precioNormal:B(p)!=='disponible'?precioCalc(p):0,precioFijo:has(p.precioManual),rebMarca:!!p.rebMarca,coloresNo:p.coloresNo||[],colores});
+      precio:venta,precioBase:base,oferta:venta<base,catManual:!!(p.catManual&&p.categoria),destacado:!!p.destacado,principal:p.principal||'',alFinal:!!p.alFinal,masVendido:!!p.masVendido,creado:p.createdAt||0,orden:+p.orden||0,fijo:!!p.fijo,ordenEI:+p.ordenEI||0,fijoEI:!!p.fijoEI,forzar:!!p.forzar,usd:B(p)!=='disponible'?num(p.costoUsd):0,precioNormal:B(p)!=='disponible'?precioCalc(p):0,precioFijo:has(p.precioManual),rebMarca:!!p.rebMarca,coloresNo:p.coloresNo||[],...((p.vt||[]).length?{vt:p.vt}:{}),colores});
   }
   // inicio: tus banners (foto, texto y a dónde llevan) y las colecciones que escondiste
   const ini=inicioAJ(), banners=[];
@@ -1695,7 +1715,7 @@ $('#btnPublicar').addEventListener('click',async()=>{
   if(!GH.user||!GH.repo||!GH.token){ estado('Llena tu usuario, el repositorio y tu llave de GitHub.'); return; }
   const btn=$('#btnPublicar'); btn.disabled=true; btn.textContent='Publicando…';
   try{
-    await guardar(); if(!await alDia()) throw new Error('No se pudo leer lo guardado'); refreshList(); // se publica lo último guardado, no lo que recordaba esta pestaña
+    await guardar(); if(!await alDia()) throw new Error('No se pudo leer lo guardado'); await descontarVentas().catch(()=>{}); refreshList(); // se publica lo último guardado, no lo que recordaba esta pestaña
     // Si GitHub rechaza porque alguien guardó al mismo tiempo (el robot de tallas u otra publicación),
     // se vuelve a intentar solo, sobre lo más nuevo. Las fotos ya subidas no se vuelven a subir.
     const subidas=new Map(); let datos;
